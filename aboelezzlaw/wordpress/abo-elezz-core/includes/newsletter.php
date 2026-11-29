@@ -25,14 +25,14 @@ add_shortcode('abz_newsletter', function ($atts) {
       <input type="hidden" name="action" value="abz_newsletter">
       <?php wp_nonce_field('abz_newsletter', '_abz_nl'); ?>
       <div class="hidden" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
-      <label class="sr-only" for="abz-nl-email">بريدك الإلكتروني</label>
+      <label class="sr-only" for="abz-nl-email"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Your email address' : 'بريدك الإلكتروني'; ?></label>
       <input id="abz-nl-email" type="email" name="email" required dir="ltr" placeholder="name@example.com" class="min-h-[52px] flex-1 rounded-xl border <?php echo $dark ? 'border-white/20 bg-white/10 text-white placeholder:text-navy-100' : 'border-sand-200 bg-white text-navy-900 placeholder:text-slate-500'; ?> px-4 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30">
-      <button type="submit" class="min-h-[52px] rounded-xl bg-gold-500 px-6 font-bold text-navy-950 hover:bg-gold-400">اشترك في النشرة</button>
+      <button type="submit" class="min-h-[52px] rounded-xl bg-gold-500 px-6 font-bold text-navy-950 hover:bg-gold-400"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Subscribe to the newsletter' : 'اشترك في النشرة'; ?></button>
     </form>
     <?php if (isset($messages[$state])) : ?>
       <p class="mt-3 text-sm font-semibold <?php echo $dark ? 'text-gold-300' : 'text-forest-600'; ?>" role="status"><?php echo esc_html($messages[$state]); ?></p>
     <?php endif; ?>
-    <p class="mt-2 text-xs <?php echo $dark ? 'text-navy-100' : 'text-slate-600'; ?>">تحليلات وتحديثات تشريعية مختارة. يمكنك إلغاء الاشتراك في أي وقت.</p>
+    <p class="mt-2 text-xs <?php echo $dark ? 'text-navy-100' : 'text-slate-600'; ?>"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Selected legal analysis and legislative updates. Unsubscribe at any time.' : 'تحليلات وتحديثات تشريعية مختارة. يمكنك إلغاء الاشتراك في أي وقت.'; ?></p>
     <?php
     return (string) ob_get_clean();
 });

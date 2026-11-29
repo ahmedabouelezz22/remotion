@@ -4,11 +4,13 @@ if (!defined('ABSPATH')) {
 }
 get_header();
 the_post();
+$abz_en = function_exists('abz_is_english') && abz_is_english(); // abz_en_post
+if ($abz_en) { ob_start(); }
 $post_id = get_the_ID();
 [$content, $toc] = abz_prepare_article((string) apply_filters('the_content', get_the_content()), get_the_ID());
 $category = get_the_category()[0] ?? null;
 $sources = abz_post_sources($post_id);
-$related = abz_related_posts($post_id, 4);
+$related = $abz_en ? [] : abz_related_posts($post_id, 4);
 $url = get_permalink();
 $title = get_the_title();
 $share = [
@@ -19,7 +21,7 @@ $share = [
     ['تيليجرام', 'telegram', 'https://t.me/share/url?url=' . rawurlencode($url) . '&text=' . rawurlencode($title)],
 ];
 $founder = get_posts(['post_type' => 'abz_team', 'numberposts' => 1, 'name' => 'ahmed-abo-elezz'])[0] ?? null;
-$wa = abz_wa_link('السلام عليكم، قرأت مقال «' . $title . '» وأودّ استشارة في مسألتي.');
+$wa = abz_wa_link($abz_en ? ('Hello, I read your article "' . $title . '" and would like advice on my matter.') : ('السلام عليكم، قرأت مقال «' . $title . '» وأودّ استشارة في مسألتي.'));
 ?>
 <article>
   <header class="relative isolate overflow-hidden bg-navy-950 text-white">
@@ -79,7 +81,7 @@ $wa = abz_wa_link('السلام عليكم، قرأت مقال «' . $title . '�
         </div>
       </section>
 
-      <?php if ($founder) : $role = (string) get_post_meta($founder->ID, 'abz_role', true); ?>
+      <?php if ($founder && !$abz_en) : $role = (string) get_post_meta($founder->ID, 'abz_role', true); ?>
         <!-- كاتب المقال -->
         <section class="mt-10 flex flex-col gap-5 rounded-3xl border border-sand-200 bg-white p-6 sm:flex-row" aria-labelledby="author-title">
           <?php if (has_post_thumbnail($founder)) { echo get_the_post_thumbnail($founder, [112, 112], ['class' => 'h-28 w-28 shrink-0 rounded-2xl object-cover', 'alt' => esc_attr($founder->post_title)]); } ?>
@@ -152,6 +154,7 @@ $wa = abz_wa_link('السلام عليكم، قرأت مقال «' . $title . '�
 <?php endif; ?>
 
 <!-- اكتشف المزيد -->
+<?php if (!$abz_en) : ?>
 <section class="py-14 sm:py-20">
   <div class="mx-auto max-w-7xl px-5 sm:px-8">
     <?php abz_section_heading('اكتشف المزيد', 'خدمات وأقسام ذات صلة', '', 'start'); ?>
@@ -167,6 +170,7 @@ $wa = abz_wa_link('السلام عليكم، قرأت مقال «' . $title . '�
     </div>
   </div>
 </section>
+<?php endif; ?>
 
-<?php comments_template(); ?>
+<?php if ($abz_en) { echo abz_en_post_html((string) ob_get_clean()); } ?>
 <?php get_footer(); ?>

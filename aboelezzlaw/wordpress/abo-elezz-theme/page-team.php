@@ -58,7 +58,7 @@ abz_page_hero('من نحن', 'فريقنا', 'قيادة قانونية، وإد
     <?php abz_section_heading('إدارات المؤسسة', 'فريق يعمل خلف كل ملف', (string) abz_data('platform.departmentsNote', '')); ?>
     <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <?php foreach ((array) abz_data('platform.departments', []) as $dept) : ?>
-        <?php $dept_photo = (string) ($dept['photo'] ?? ''); ?>
+        <?php $dept_photo = (string) ($dept['photo'] ?? ''); if (!$dept_photo && ($dept['title'] ?? '') === 'الإدارة المالية') { $dept_photo = home_url('/wp-content/uploads/2026/11/dept-finance.webp'); } ?>
         <div class="abz-reveal group rounded-3xl border border-sand-200 bg-white <?php echo $dept_photo ? 'p-3' : 'p-6'; ?>" data-abz-tilt>
           <?php if ($dept_photo) : ?>
             <?php echo abz_cover($dept_photo, $dept['icon'], 'aspect-[4/3]', 'rounded-2xl'); ?>

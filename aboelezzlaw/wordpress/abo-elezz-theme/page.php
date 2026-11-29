@@ -4,7 +4,8 @@ if (!defined('ABSPATH')) {
 }
 get_header();
 the_post();
-$is_shop_page = function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page());
+$abz_wide = strpos(get_post_field('post_content', get_the_ID()), 'data-abz-wide') !== false;
+$is_shop_page = $abz_wide || (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page()));
 abz_page_hero('', get_the_title(), '', [[get_the_title(), '']]);
 ?>
 <section class="py-14 sm:py-20">

@@ -82,7 +82,7 @@ function abz_ai_system_prompt(): string
     $links = [
         'حجز استشارة' => abz_url_core('booking'), 'اتصل بنا' => abz_url_core('contact'), 'كل الخدمات' => abz_url_core('services'),
         'العضويات والباقات' => abz_url_core('memberships'), 'المتجر (نماذج واستشارات وباقات)' => abz_url_core('shop'),
-        'النائب الإلكتروني للمحامين' => abz_url_core('e-delegate'), 'خدمات لمكاتب المحاماة' => abz_url_core('law-firms'),
+        'إنابة للمحامين' => abz_url_core('e-delegate'), 'خدمات لمكاتب المحاماة' => abz_url_core('law-firms'),
         'المكتبة القانونية' => abz_url_core('library'), 'قاعدة الأحكام' => abz_url_core('judgments'), 'قاعدة التشريعات' => abz_url_core('legislation'),
         'المدونة' => abz_url_core('blog'), 'إنشاء حساب' => abz_url_core('register'),
     ];
@@ -200,26 +200,26 @@ add_action('wp_footer', function () {
 <div data-abz-assistant class="abz-assistant">
   <button type="button" data-abz-assistant-toggle class="fixed bottom-24 end-5 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-navy-900 px-4 font-bold text-white shadow-[0_10px_30px_rgba(11,31,58,0.35)] ring-2 ring-gold-500/60 transition-transform hover:scale-105" aria-expanded="false" aria-controls="abz-assistant-panel">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6 text-gold-300" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
-    <span class="hidden sm:inline">اسأل مفيد</span>
+    <span class="hidden sm:inline"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Ask Mufeed' : 'اسأل مفيد'; ?></span>
   </button>
-  <section id="abz-assistant-panel" data-abz-assistant-panel hidden class="fixed bottom-40 end-3 z-50 flex max-h-[70vh] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-sand-200 bg-white shadow-[0_24px_60px_rgba(11,31,58,0.3)]" aria-label="مفيد — المساعد الذكي">
+  <section id="abz-assistant-panel" data-abz-assistant-panel hidden class="fixed bottom-40 end-3 z-50 flex max-h-[70vh] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-sand-200 bg-white shadow-[0_24px_60px_rgba(11,31,58,0.3)]" aria-label="<?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Mufeed, the AI assistant' : 'مفيد — المساعد الذكي'; ?>">
     <header class="flex items-start justify-between gap-3 bg-navy-900 p-4 text-white">
-      <div><p class="font-display text-lg font-black">مفيد <span class="text-sm font-bold text-gold-300">المساعد الذكي</span></p>
-        <p class="mt-1 text-xs leading-5 text-navy-100">معلومات عامة آلية، لا تغني عن استشارة محامٍ. لا تكتب بيانات شخصية حساسة؛ تُعالج الأسئلة عبر مزوّد ذكاء اصطناعي خارجي.</p></div>
-      <button type="button" data-abz-assistant-close class="rounded-lg p-1 text-navy-100 hover:text-white" aria-label="إغلاق"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div><p class="font-display text-lg font-black"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Mufeed' : 'مفيد'; ?> <span class="text-sm font-bold text-gold-300"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'AI assistant' : 'المساعد الذكي'; ?></span></p>
+        <p class="mt-1 text-xs leading-5 text-navy-100"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Automated general information, not a substitute for a lawyer. Do not enter sensitive personal data; questions are processed by an external AI provider.' : 'معلومات عامة آلية، لا تغني عن استشارة محامٍ. لا تكتب بيانات شخصية حساسة؛ تُعالج الأسئلة عبر مزوّد ذكاء اصطناعي خارجي.'; ?></p></div>
+      <button type="button" data-abz-assistant-close class="rounded-lg p-1 text-navy-100 hover:text-white" aria-label="<?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Close' : 'إغلاق'; ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </header>
     <div data-abz-assistant-log class="flex-1 space-y-3 overflow-y-auto bg-sand-100 p-4 text-sm leading-7" role="log" aria-live="polite">
-      <div class="max-w-[90%] rounded-2xl bg-white p-3 text-navy-900">أهلاً بك، أنا مفيد. اسألني عن خدماتنا أو عن معلومة قانونية عامة، وأدلّك على الخدمة المناسبة.</div>
+      <div class="max-w-[90%] rounded-2xl bg-white p-3 text-navy-900"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Hello, I am Mufeed. Ask me about our services or a general legal question, and I will point you to the right service.' : 'أهلاً بك، أنا مفيد. اسألني عن خدماتنا أو عن معلومة قانونية عامة، وأدلّك على الخدمة المناسبة.'; ?></div>
     </div>
     <div data-abz-assistant-chips class="flex flex-wrap gap-2 border-t border-sand-200 bg-white px-4 pt-3">
-      <?php foreach (['كيف أحجز استشارة؟', 'ما خدماتكم للشركات؟', 'ما هو النائب الإلكتروني؟'] as $chip) : ?>
+      <?php foreach (((function_exists('abz_is_english') && abz_is_english()) ? ['How do I book a consultation?', 'What do you offer companies?', 'What is the Enaba (إنابة) service?'] : ['كيف أحجز استشارة؟', 'ما خدماتكم للشركات؟', 'ما هو النائب الإلكتروني؟']) as $chip) : ?>
         <button type="button" class="rounded-full border border-sand-200 px-3 py-1 text-xs font-bold text-navy-900 hover:border-gold-500"><?php echo esc_html($chip); ?></button>
       <?php endforeach; ?>
     </div>
     <form data-abz-assistant-form class="flex items-end gap-2 bg-white p-3">
-      <label class="sr-only" for="abz-assistant-input">سؤالك</label>
-      <textarea id="abz-assistant-input" rows="2" maxlength="1500" required class="block flex-1 resize-none rounded-xl border border-sand-200 px-3 py-2 text-sm text-navy-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30" placeholder="اكتب سؤالك…"></textarea>
-      <button class="min-h-[44px] rounded-xl bg-gold-500 px-4 text-sm font-bold text-navy-950 hover:bg-gold-400">أرسل</button>
+      <label class="sr-only" for="abz-assistant-input"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Your question' : 'سؤالك'; ?></label>
+      <textarea id="abz-assistant-input" rows="2" maxlength="1500" required class="block flex-1 resize-none rounded-xl border border-sand-200 px-3 py-2 text-sm text-navy-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30" placeholder="<?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Type your question…' : 'اكتب سؤالك…'; ?>"></textarea>
+      <button class="min-h-[44px] rounded-xl bg-gold-500 px-4 text-sm font-bold text-navy-950 hover:bg-gold-400"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Send' : 'أرسل'; ?></button>
     </form>
   </section>
 </div>

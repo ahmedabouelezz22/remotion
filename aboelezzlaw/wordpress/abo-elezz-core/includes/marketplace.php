@@ -27,7 +27,7 @@ add_filter('woocommerce_account_menu_items', function ($items) {
         $new[$key] = $label;
         if ($key === 'dashboard') {
             if (function_exists('abz_user_is') && (abz_user_is('lawyer') || abz_user_is('law-firm') || abz_user_is('partner'))) {
-                $new['abz-delegate'] = 'النائب الإلكتروني';
+                $new['abz-delegate'] = 'إنابة';
             }
             if (function_exists('abz_user_is') && abz_user_is('supplier')) {
                 $new['abz-products'] = 'منتجاتي في السوق';

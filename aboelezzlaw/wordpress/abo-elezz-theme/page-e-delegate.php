@@ -1,12 +1,12 @@
 <?php
-/* النائب الإلكتروني: نشر مهمة إجرائية في محافظة، عروض المحامين، دفع محجوز، تسليم وتقييم */
+/* إنابة: نشر مهمة إجرائية في محافظة، عروض المحامين، دفع محجوز، تسليم وتقييم */
 if (!defined('ABSPATH')) {
     exit;
 }
 get_header();
 
 if (!function_exists('abz_delegate_can')) {
-    abz_page_hero('النائب الإلكتروني', 'الخدمة غير مفعّلة حالياً', '');
+    abz_page_hero('إنابة', 'الخدمة غير مفعّلة حالياً', '');
     get_footer();
     return;
 }
@@ -74,7 +74,7 @@ $task_row = function (WP_Post $task) use ($badge, $venues, $types): void {
 };
 
 $hero_lead = 'انشر إجراءك في أي محافظة، فيصل إلى المحامين المسجّلين فيها، وتختار أنسب عرض، وتدفع عبر المنصّة ويبقى المبلغ محجوزاً حتى يتم الإجراء.';
-abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب الإلكتروني', $hero_lead, [['الخدمات', get_post_type_archive_link('abz_service')], ['النائب الإلكتروني', '']], 'justice');
+abz_page_hero('للمحامين ومكاتب المحاماة', 'إنابة', $hero_lead, [['الخدمات', get_post_type_archive_link('abz_service')], ['إنابة', '']], 'justice');
 ?>
 <section class="py-10 sm:py-14">
   <div class="mx-auto max-w-7xl px-5 sm:px-8">
@@ -87,7 +87,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
         $unread = abz_unread_notices($uid);
         $tabs = ['' => 'المهام المتاحة', 'new' => 'انشر مهمة', 'mine' => 'مهامي وعروضي', 'wallet' => 'رصيدي', 'notices' => 'الإشعارات', 'settings' => 'محافظاتي'];
         ?>
-      <nav class="mb-8 flex flex-wrap gap-2" aria-label="أقسام النائب الإلكتروني">
+      <nav class="mb-8 flex flex-wrap gap-2" aria-label="أقسام إنابة">
         <?php foreach ($tabs as $key => $text) : $active = $view === $key || ($key === '' && in_array($view, ['', 'browse'], true)); ?>
           <a href="<?php echo esc_url(abz_delegate_url($key)); ?>" class="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-bold <?php echo $active ? 'bg-navy-900 text-white' : 'border border-sand-200 bg-white text-navy-900 hover:border-gold-500'; ?>"<?php echo $active ? ' aria-current="page"' : ''; ?>>
             <?php echo esc_html($text); ?>
@@ -120,8 +120,8 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
           <div class="rounded-3xl bg-navy-900 p-7 text-white">
             <h2 class="text-lg text-white">رسوم المنصّة — من الطرفين</h2>
             <ul class="mt-4 grid gap-3 leading-8 text-navy-100">
-              <li class="flex gap-3"><?php echo abz_icon('check', 'mt-1.5 h-4 w-4 shrink-0 text-gold-400'); ?>صاحب المهمة: <?php echo esc_html(abz_pct((float) $settings['buyer_fee'])); ?> تُضاف على قيمة العرض عند الدفع.</li>
-              <li class="flex gap-3"><?php echo abz_icon('check', 'mt-1.5 h-4 w-4 shrink-0 text-gold-400'); ?>المنفّذ: <?php echo esc_html(abz_pct((float) $settings['seller_fee'])); ?> تُخصم من أتعابه عند اكتمال المهمة.</li>
+              <li class="flex gap-3"><?php echo abz_icon('check', 'mt-1.5 h-4 w-4 shrink-0 text-gold-400'); ?>صاحب المهمة: <?php echo esc_html(abz_pct((float) $settings['buyer_fee'])); ?> تُضاف على قيمة العرض عند الدفع، وبحد أدنى <?php echo esc_html(abz_money((float) $settings['min_fee'])); ?>.</li>
+              <li class="flex gap-3"><?php echo abz_icon('check', 'mt-1.5 h-4 w-4 shrink-0 text-gold-400'); ?>المنفّذ: <?php echo esc_html(abz_pct((float) $settings['seller_fee'])); ?> تُخصم من أتعابه عند اكتمال المهمة، وبحد أدنى <?php echo esc_html(abz_money((float) $settings['min_fee'])); ?>. تُحجز أرباحه <?php echo (int) $settings['hold_days']; ?> أيام بعد الاعتماد قبل أن يطلب سحبها.</li>
               <li class="flex gap-3"><?php echo abz_icon('check', 'mt-1.5 h-4 w-4 shrink-0 text-gold-400'); ?>لا اشتراك ولا رسوم تسجيل: تدفع فقط حين تُنجَز مهمة.</li>
             </ul>
           </div>
@@ -145,7 +145,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
               </div>
             <?php else : [$type, $state] = abz_account_state($uid); ?>
               <h2 class="text-lg text-navy-900"><?php echo $state === 'pending' ? 'حسابك قيد المراجعة' : 'الخدمة للمحامين المعتمدين'; ?></h2>
-              <p class="mt-2 leading-8 text-slate-700"><?php echo $state === 'pending' ? 'نراجع بيانات حسابك، وتُفعَّل الخدمة فور الاعتماد وتصلك رسالة بذلك.' : 'النائب الإلكتروني متاح لحسابات المحامين ومكاتب المحاماة وشركاء المؤسسة المعتمدة. إن كنت محامياً فراسلنا لتعديل نوع حسابك.'; ?></p>
+              <p class="mt-2 leading-8 text-slate-700"><?php echo $state === 'pending' ? 'نراجع بيانات حسابك، وتُفعَّل الخدمة فور الاعتماد وتصلك رسالة بذلك.' : 'خدمة إنابة متاحة لحسابات المحامين ومكاتب المحاماة وشركاء المؤسسة المعتمدة. إن كنت محامياً فراسلنا لتعديل نوع حسابك.'; ?></p>
               <div class="mt-4"><?php echo abz_button(abz_url('contact'), 'راسلنا', 'primary', 'sm'); ?></div>
             <?php endif; ?>
           </div>
@@ -179,7 +179,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
             <textarea class="<?php echo esc_attr($input); ?>" id="details" name="details" rows="6" minlength="20" maxlength="3000" required placeholder="صف الإجراء المطلوب ورقم القضية أو الملف إن لزم، والمستندات التي ستوفّرها للمنفّذ، وما تحتاجه دليلاً على التنفيذ. لا تكتب أرقام هواتف أو بريداً — تُحجب تلقائياً."></textarea></div>
           <div><label class="<?php echo esc_attr($label); ?>" for="budget">ميزانية تقريبية (اختياري، ج.م)</label>
             <input class="<?php echo esc_attr($input); ?>" id="budget" name="budget" type="number" min="0" step="10" inputmode="numeric"></div>
-          <label class="flex gap-3 text-sm leading-7 text-slate-700"><input type="checkbox" name="agree" value="1" required class="mt-1.5 h-4 w-4"> أوافق على قواعد النائب الإلكتروني: التواصل والدفع داخل المنصّة فقط، ومسؤوليتي عن صحة البيانات والإنابة أو التوكيل اللازم.</label>
+          <label class="flex gap-3 text-sm leading-7 text-slate-700"><input type="checkbox" name="agree" value="1" required class="mt-1.5 h-4 w-4"> أوافق على قواعد إنابة: التواصل والدفع داخل المنصّة فقط، ومسؤوليتي عن صحة البيانات والإنابة أو التوكيل اللازم.</label>
           <button class="min-h-[52px] rounded-xl bg-navy-900 px-6 font-bold text-white hover:bg-navy-800">انشر المهمة وأخطر محامي المحافظة</button>
         </form>
         <aside class="grid content-start gap-5">
@@ -187,7 +187,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
             <h2 class="text-lg text-white">قبل النشر</h2>
             <ul class="mt-4 grid gap-3 leading-8 text-navy-100">
               <li>لا تنشر بيانات الموكّلين أو مستندات سرّية في وصف المهمة؛ تُرسل المستندات اللازمة للمنفّذ وحده بعد الدفع.</li>
-              <li>رسوم المنصّة عليك <?php echo esc_html(abz_pct((float) $settings['buyer_fee'])); ?> تُضاف على قيمة العرض الذي تختاره.</li>
+              <li>رسوم المنصّة عليك <?php echo esc_html(abz_pct((float) $settings['buyer_fee'])); ?> تُضاف على قيمة العرض الذي تختاره، وبحد أدنى <?php echo esc_html(abz_money((float) $settings['min_fee'])); ?>.</li>
               <li>تُخطَر حالياً حسابات المحامين التي اختارت المحافظة نفسها في إعداداتها.</li>
             </ul>
           </div>
@@ -315,7 +315,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
               <h2 class="text-lg text-navy-900"><?php echo $state === 'pending' ? 'عرضك الحالي — يمكنك تعديله' : 'قدّم عرضك'; ?></h2>
               <div><label class="<?php echo esc_attr($label); ?>" for="amount">أتعابك (ج.م) *</label>
                 <input class="<?php echo esc_attr($input); ?>" id="amount" name="amount" type="number" min="<?php echo esc_attr((string) $settings['min_amount']); ?>" step="10" required value="<?php echo esc_attr($state === 'pending' ? (string) get_post_meta($mine_offer->ID, 'abz_amount', true) : ''); ?>" data-abz-fee="<?php echo esc_attr((string) $settings['seller_fee']); ?>">
-                <p class="mt-1 text-xs text-slate-500">تُخصم عمولة المنصّة <?php echo esc_html(abz_pct((float) $settings['seller_fee'])); ?> عند اكتمال المهمة.</p></div>
+                <p class="mt-1 text-xs text-slate-500">تُخصم عمولة المنصّة <?php echo esc_html(abz_pct((float) $settings['seller_fee'])); ?> عند اكتمال المهمة (بحد أدنى <?php echo esc_html(abz_money((float) $settings['min_fee'])); ?>)، وتُحجز الأرباح <?php echo (int) $settings['hold_days']; ?> أيام قبل السحب.</p></div>
               <div><label class="<?php echo esc_attr($label); ?>" for="days">مدة التنفيذ (أيام) *</label>
                 <input class="<?php echo esc_attr($input); ?>" id="days" name="days" type="number" min="1" max="60" required value="<?php echo esc_attr($state === 'pending' ? (string) get_post_meta($mine_offer->ID, 'abz_days', true) : '1'); ?>"></div>
               <div><label class="<?php echo esc_attr($label); ?>" for="note">ملاحظات العرض</label>
@@ -429,7 +429,7 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'النائب ا
         $wallet = abz_wallet($uid);
         ?>
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <?php foreach ([['المتاح للسحب', $wallet['available'], 'bg-navy-900 text-white'], ['محجوز في مهام جارية', $wallet['held'], 'bg-white'], ['طلبات سحب قيد التنفيذ', $wallet['requested'], 'bg-white'], ['إجمالي ما حُوّل إليك', $wallet['paid'], 'bg-white']] as [$title, $value, $tone]) : ?>
+        <?php foreach ([['المتاح للسحب', $wallet['available'], 'bg-navy-900 text-white'], ['محجوز (مهام جارية وفترة الحجز)', $wallet['held'] + $wallet['pending'], 'bg-white'], ['طلبات سحب قيد التنفيذ', $wallet['requested'], 'bg-white'], ['إجمالي ما حُوّل إليك', $wallet['paid'], 'bg-white']] as [$title, $value, $tone]) : ?>
           <div class="rounded-3xl border border-sand-200 p-6 <?php echo esc_attr($tone); ?>"><p class="text-sm font-bold <?php echo str_contains($tone, 'navy') ? 'text-gold-300' : 'text-slate-500'; ?>"><?php echo esc_html($title); ?></p><p class="mt-2 text-2xl font-black"><?php echo esc_html(abz_money((float) $value)); ?></p></div>
         <?php endforeach; ?>
       </div>

@@ -106,8 +106,8 @@ function abz_page_hero(string $eyebrow, string $title, string $lead = '', array 
       </div>
       <div class="mx-auto w-full max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
         <?php if ($crumbs) : ?>
-          <nav aria-label="مسار التصفّح" class="mb-5 text-sm text-navy-100">
-            <a class="hover:text-gold-300" href="<?php echo esc_url(home_url('/')); ?>">الرئيسية</a>
+          <nav aria-label="<?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Breadcrumb' : 'مسار التصفّح'; ?>" class="mb-5 text-sm text-navy-100">
+            <a class="hover:text-gold-300" href="<?php echo esc_url(home_url((function_exists('abz_is_english') && abz_is_english()) ? '/en/' : '/')); ?>"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Home' : 'الرئيسية'; ?></a>
             <?php foreach ($crumbs as [$label, $href]) : ?>
               <span class="mx-1.5 opacity-60">/</span>
               <?php if ($href) : ?><a class="hover:text-gold-300" href="<?php echo esc_url($href); ?>"><?php echo esc_html($label); ?></a><?php else : ?><span aria-current="page"><?php echo esc_html($label); ?></span><?php endif; ?>
@@ -125,6 +125,7 @@ function abz_page_hero(string $eyebrow, string $title, string $lead = '', array 
 /** رابط صورة من مجموعة صور القالب */
 function abz_img(string $key): string
 {
+    if (strpos($key, 'http') === 0 && strpos($key, home_url('/wp-content/uploads/')) === 0) { return $key; }
     return get_template_directory_uri() . '/assets/img/' . $key . '.webp';
 }
 
@@ -196,15 +197,105 @@ function abz_account_url(string $type = ''): string
 }
 
 /** هيكل القائمة الرئيسية بقوائمها المنسدلة */
+/** هل الصفحة الحالية جزء من النسخة الإنجليزية؟ */
+/** abz_fr: is the current page part of the French version (draft root page 1421)? */
+/** abz_langs: extra-language versions (draft or published). Add a language = one line here + abz_XX_map() in functions.php + abz_nav_XX() (optional). */
+function abz_langs(): array
+{
+    return [
+        'fr' => ['root' => 1421, 'html' => 'fr'],
+        'zh' => ['root' => 1406, 'html' => 'zh-CN'],
+    ];
+}
+/** Language code of the current page ('' = Arabic or English site). */
+function abz_page_lang(): string
+{
+    if (!is_page()) { return ''; }
+    $abz_pid = get_queried_object_id();
+    if (!$abz_pid) { return ''; }
+    foreach (abz_langs() as $abz_code => $abz_cfg) {
+        if ($abz_pid === $abz_cfg['root'] || in_array($abz_cfg['root'], get_post_ancestors($abz_pid), true)) { return $abz_code; }
+    }
+    return '';
+}
+function abz_is_french(): bool
+{
+    return abz_page_lang() === 'fr';
+}
+
+function abz_is_english(): bool
+{
+    if (is_single() && has_category('english')) { return true; } // abz_en_post
+    if (abz_page_lang() !== '') { return true; }
+    if (is_page(['en'])) { return true; }
+    $abz_id = get_queried_object_id();
+    return is_page() && $abz_id && in_array(1339, get_post_ancestors($abz_id), true);
+}
+
 function abz_nav(): array
 {
+    $abz_nl = abz_page_lang();
+    if ($abz_nl !== '' && $abz_nl !== 'fr' && function_exists('abz_nav_' . $abz_nl)) { return ('abz_nav_' . $abz_nl)(); }
+    if (abz_is_french()) {
+        return [
+            ['label' => 'Accueil', 'href' => home_url('/fr/')],
+            ['label' => 'À propos', 'href' => home_url('/fr/a-propos/')],
+            ['label' => 'Services', 'href' => home_url('/fr/nos-services/')],
+            ['label' => 'Adhésions', 'href' => home_url('/fr/offres-d-adhesion/')],
+            ['label' => 'Contact', 'href' => home_url('/fr/nous-contacter/')],
+            ['label' => 'Savoir', 'items' => [
+                ['Vidéos (en arabe)', home_url('/videos/')],
+                ['Mission et valeurs', home_url('/fr/mission-et-valeurs/')],
+                ['Rejoignez-nous', home_url('/fr/rejoignez-nous/')],
+            ]],
+            ['label' => 'Soutenir', 'items' => [
+                ['Toutes les façons de soutenir (page en arabe)', abz_url('support')],
+                ['InstaPay (en Égypte)', 'https://ipn.eg/S/abouelezz1/instapay/4JsRhc'],
+                ['PayPal (tous pays)', 'https://paypal.me/ahmedaboelezz'],
+                ['Patreon (mensuel)', 'https://patreon.com/AboElezzLawFirm'],
+            ]],
+        ];
+    }
+
+    if (abz_is_english()) {
+        return [
+            ['label' => 'Home', 'href' => abz_url('en')],
+            ['label' => 'About', 'href' => home_url('/en/about-us/')],
+            ['label' => 'Services', 'href' => home_url('/en/our-services/')],
+            ['label' => 'Memberships', 'href' => home_url('/en/membership-plans/')],
+            ['label' => 'Contact', 'href' => home_url('/en/get-in-touch/')],
+            ['label' => 'Knowledge', 'items' => [
+                ['Videos', home_url('/en/videos/')],
+                ['Frequently asked questions', home_url('/en/frequently-asked-questions/')],
+                ['Legal academy', home_url('/en/legal-academy/'), 'Coming soon'],
+            ]],
+            ['label' => 'Support', 'items' => [
+                ['All ways to support (Arabic page)', abz_url('support')],
+                ['InstaPay (inside Egypt)', 'https://ipn.eg/S/abouelezz1/instapay/4JsRhc'],
+                ['PayPal (any country)', 'https://paypal.me/ahmedaboelezz'],
+                ['Patreon (monthly)', 'https://patreon.com/AboElezzLawFirm'],
+            ]],
+            ['label' => 'العربية', 'href' => home_url('/')],
+        ];
+    }
+
     $services = get_posts(['post_type' => 'abz_service', 'numberposts' => 12, 'orderby' => 'menu_order', 'order' => 'ASC']);
     $store = [['المتجر كله', abz_shop_url()]];
     foreach (['consultations' => 'الاستشارات', 'legal-services' => 'الخدمات القانونية', 'templates' => 'نماذج ووثائق — تحميل فوري', 'digital-compliance' => 'الامتثال الرقمي', 'books' => 'كتب وأبحاث', 'retainers' => 'باقات الشركات', 'tourist-plans' => 'باقات السياح'] as $slug => $label) {
         $store[] = [$label, abz_shop_url($slug)];
     }
-    $store[] = ['سوق مستلزمات المحامين', abz_url('marketplace')];
-    $store[] = ['سيارات للمحامين', abz_url('marketplace') . '#cars'];
+    $store = array_values(array_filter($store, fn($e) => strpos($e[0], 'باقات') === false));
+    $mkt = abz_url('marketplace');
+    $store[] = ['سوق مستلزمات المحامين', $mkt, '', [
+        ['أرواب المحاماة', $mkt . '#robes'],
+        ['بدل وملابس رسمية رجال', $mkt . '#mens-wear'],
+        ['ملابس رسمية نساء', $mkt . '#womens-wear'],
+        ['الأجهزة الإلكترونية للمكاتب', $mkt . '#electronics'],
+        ['الأدوات المكتبية والكتب', $mkt . '#office-supplies'],
+        ['المطبوعات والأختام', $mkt . '#printing-stamps'],
+        ['أثاث المكاتب', $mkt . '#furniture'],
+        ['سيارات للمحامين', $mkt . '#cars'],
+    ]];
 
     return [
         ['label' => 'من نحن', 'items' => [
@@ -212,8 +303,6 @@ function abz_nav(): array
             ['رسالتنا وقيمنا وأهدافنا', abz_url('mission-values')],
             ['فريقنا', abz_url('team')],
             ['عملاؤنا', abz_url('clients')],
-            ['الانضمام إلى الفريق والشبكة', abz_url('careers')],
-            ['ادعم المنصّة', abz_url('support')],
         ]],
         ['label' => 'الخدمات', 'wide' => true, 'columns' => [
             ['title' => 'خدماتنا الأساسية', 'items' => array_merge(array_map(fn($p) => [$p->post_title, get_permalink($p)], $services), [['كل الخدمات', get_post_type_archive_link('abz_service') ?: abz_url('services')]])],
@@ -221,7 +310,7 @@ function abz_nav(): array
                 ['للأفراد — استشارة بموعد', abz_url('booking')],
                 ['للشركات — إدارة قانونية خارجية', abz_shop_url('retainers')],
                 ['لمكاتب وشركات المحاماة — إسناد الأعمال', abz_url('law-firms')],
-                ['للمحامين — النائب الإلكتروني', abz_url('e-delegate')],
+                ['للمحامين — إنابة', abz_url('e-delegate')],
                 ['للسياح والزائرين — باقات الحماية القانونية', abz_url('memberships') . '#tourists'],
                 ['للموردين — انضم إلى سوق المستلزمات', abz_url('register') . '#supplier'],
                 ['فروع القانون التي نعمل فيها', abz_url('practice-areas')],
@@ -229,17 +318,30 @@ function abz_nav(): array
         ]],
         ['label' => 'القطاعات', 'wide' => true, 'groups' => abz_sector_groups()],
         ['label' => 'المتجر', 'items' => $store],
-        ['label' => 'العضويات', 'href' => abz_url('memberships')],
         ['label' => 'المعرفة', 'items' => [
             ['المدونة', abz_url('blog')],
-            ['المكتبة القانونية', abz_url('library')],
             ['فيديوهات القناة', abz_url('videos')],
-            ['ألعاب وألغاز قانونية', abz_url('games')],
+            ['المكتبة القانونية', abz_url('library')],
             ['قاعدة الأحكام القضائية', abz_url('judgments')],
             ['قاعدة التشريعات', abz_url('legislation')],
-            ['الأكاديمية', '', 'قريباً'],
         ]],
+        ['label' => 'العضويات', 'href' => abz_url('memberships')],
+        ['label' => 'ركن الترفيه', 'items' => [
+            ['كل الألعاب', abz_url('games')],
+            ['اختبر معلوماتك', abz_url('games') . '#quiz'],
+            ['رتّب الحروف', abz_url('games') . '#scramble'],
+            ['طابق المصطلح بمعناه', abz_url('games') . '#match'],
+        ]],
+        ['label' => 'ادعم المنصّة', 'items' => [
+            ['كل طرق الدعم', abz_url('support')],
+            ['InstaPay — من داخل مصر', 'https://ipn.eg/S/abouelezz1/instapay/4JsRhc'],
+            ['PayPal — من أي دولة', 'https://paypal.me/ahmedaboelezz'],
+            ['Patreon — دعم شهري', 'https://patreon.com/AboElezzLawFirm'],
+        ]],
+        ['label' => 'الأكاديمية', 'href' => home_url('/legal-academy/')],
+        ['label' => 'إنابة', 'href' => abz_url('e-delegate')],
         ['label' => 'اتصل بنا', 'href' => abz_url('contact')],
+        ['label' => 'English', 'href' => abz_url('en')],
     ];
 }
 
@@ -256,6 +358,9 @@ function abz_social_icons(string $variant = 'dark', string $size = 'h-10 w-10'):
         : 'border-sand-200 bg-white text-navy-900 hover:border-gold-500 hover:text-gold-600';
     echo '<ul class="flex flex-wrap gap-2">';
     foreach ($links as $link) {
+        if (($link['key'] ?? '') === 'youtube') { // abz_yt_personal
+            $link['label'] = (function_exists('abz_is_english') && abz_is_english()) ? 'YouTube: personal channel' : 'يوتيوب: القناة الشخصية';
+        }
         printf(
             '<li><a href="%1$s" target="_blank" rel="noopener me" class="inline-flex %2$s items-center justify-center rounded-full border transition-colors %3$s" aria-label="%4$s" title="%4$s">%5$s</a></li>',
             esc_url($link['url']),
@@ -264,6 +369,18 @@ function abz_social_icons(string $variant = 'dark', string $size = 'h-10 w-10'):
             esc_attr($link['label']),
             abz_icon($icons[$link['key']] ?? 'link', 'h-[18px] w-[18px]') // phpcs:ignore
         );
+        if (($link['key'] ?? '') === 'youtube') { // abz_yt_firm: second YouTube link for the firm channel
+            $abz_en = function_exists('abz_is_english') && abz_is_english();
+            $abz_lbl = $abz_en ? 'YouTube: firm channel' : 'يوتيوب: قناة المكتب';
+            printf(
+                '<li><a href="%1$s" target="_blank" rel="noopener me" class="inline-flex %2$s items-center justify-center rounded-full border transition-colors %3$s" aria-label="%4$s" title="%4$s">%5$s</a></li>',
+                esc_url('https://www.youtube.com/@aboelezzlawfirm'),
+                esc_attr($size),
+                esc_attr($class),
+                esc_attr($abz_lbl),
+                abz_icon('youtube', 'h-[18px] w-[18px]') // phpcs:ignore
+            );
+        }
     }
     echo '</ul>';
 }
@@ -289,4 +406,63 @@ function abz_reading_minutes(string $content): int
 {
     $words = count(preg_split('/\s+/u', trim(wp_strip_all_tags($content))) ?: []);
     return max(1, (int) round($words / 180));
+}
+
+/* abz_en_post: English layout strings for posts in the english category */
+function abz_en_post_html(string $html): string
+{
+    $map = [
+        'مسألتك تحتاج رأياً مختصاً؟' => 'Does your matter need specialist advice?', // abz_en_post2
+        'المقال يشرح القاعدة العامة، والحلّ يتوقّف على وقائعك ومستنداتك.' => 'This article explains the general rule. The right answer depends on your facts and documents.',
+        'أرسل تفاصيل مسألتك لدراسة نطاق الخدمة وتحديد الأتعاب، أو احجز موعداً مع مستشار قانوني.' => 'Send us the details of your matter so we can study the scope and set the fee, or book an appointment with a legal adviser.',
+        'تواصل عبر واتساب' => 'Contact us on WhatsApp',
+        'اسأل الذكاء الاصطناعي' => 'Ask the AI assistant',
+        'الإحالات استرشادية: ارجع إلى النص النافذ المنشور في الجريدة الرسمية أو البوابة النظامية المختصّة قبل البناء عليه في واقعة بعينها.' => 'References are for guidance. Check the text in force published in the official gazette or the competent official portal before relying on it in a specific case.',
+        'أرسل تفاصيل طلبك لدراسة نطاق الخدمة وتحديد الأتعاب، أو احجز موعداً مباشرة. إرسال الطلب لا يعني بدء الخدمة قبل الاتفاق كتابةً.' => 'Send us the details of your request so we can study the scope and set the fee, or book an appointment directly. Sending a request does not start the service before we agree in writing.',
+        'هذا المحتوى تثقيفي عام لا يُغني عن استشارة قانونية مختصّة بكل واقعة على حدة.' => 'This is general educational content. It does not replace specialist legal advice on your own facts.',
+        'تواصل معنا لدراسة مسألتك بسرّية وتحديد النطاق والأتعاب قبل البدء.' => 'Contact us to review your matter in confidence and agree the scope and fee before we start.',
+        'راجع وضعك القانوني مع مستشار مختص واتّخذ الخطوة الصحيحة في وقتها' => 'Review your legal position with a specialist adviser and take the right step in time',
+        'هل تحتاج استشارة قانونية في مسألتك؟' => 'Do you need legal advice on your matter?',
+        'تواصل مع المستشار عبر واتساب' => 'Contact an adviser on WhatsApp',
+        'تابعنا على وسائل التواصل' => 'Follow us',
+        'قضيتك تتطلّب رأي مستشار' => 'Your matter needs an adviser',
+        'احجز موعداً مع مستشار' => 'Book an appointment with an adviser',
+        'محتويات المقال' => 'In this article',
+        'متاحون للتواصل' => 'Available to talk',
+        'أحمد أبو العز' => 'Ahmed Abo Elezz',
+        'مسار التصفّح' => 'Breadcrumb',
+        'شارك المقال' => 'Share this article',
+        'احجز موعداً' => 'Book an appointment',
+        'نسخ الرابط' => 'Copy link',
+        'شارك عبر ' => 'Share on ',
+        'حُدِّث في' => 'Updated',
+        'الرئيسية' => 'Home',
+        'تيليجرام' => 'Telegram',
+        'المدونة' => 'Articles',
+        'المصادر' => 'Sources',
+        'لينكدإن' => 'LinkedIn',
+        'واتساب' => 'WhatsApp',
+        'فيسبوك' => 'Facebook',
+        'إكس' => 'X',
+    ];
+    $html = strtr($html, $map);
+    $months = [
+        'يناير' => 'January',
+        'فبراير' => 'February',
+        'مارس' => 'March',
+        'أبريل' => 'April',
+        'ابريل' => 'April',
+        'مايو' => 'May',
+        'يونيو' => 'June',
+        'يوليو' => 'July',
+        'أغسطس' => 'August',
+        'سبتمبر' => 'September',
+        'أكتوبر' => 'October',
+        'نوفمبر' => 'November',
+        'ديسمبر' => 'December',
+    ];
+    $html = strtr($html, $months);
+    $html = preg_replace('/(\d+)\s*دقائق قراءة/u', '$1 min read', $html);
+    $html = preg_replace('/(\d+)\s*دقيقة قراءة/u', '$1 min read', $html);
+    return $html;
 }
