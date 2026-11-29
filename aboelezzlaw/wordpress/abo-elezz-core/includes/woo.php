@@ -96,3 +96,7 @@ add_action('template_redirect', function () {
 /* خريطة الموقع لا تكشف أسماء المستخدمين (ومنها اسم المدير) */
 add_filter('wp_sitemaps_add_provider', fn($provider, $name) => $name === 'users' ? false : $provider, 10, 2);
 add_filter('aioseo_sitemap_author_archives', '__return_false');
+
+/* عنوان «الوصف» يتكرر داخل تبويب الوصف نفسه في صفحة المنتج */
+add_filter('woocommerce_product_description_heading', '__return_empty_string');
+add_filter('woocommerce_product_additional_information_heading', '__return_empty_string');
