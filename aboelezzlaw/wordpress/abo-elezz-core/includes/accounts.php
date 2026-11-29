@@ -202,7 +202,7 @@ add_action('admin_init', function () {
 function abz_activate_memberships($order_id): void
 {
     $order = function_exists('wc_get_order') ? wc_get_order($order_id) : null;
-    if (!$order || !$order->get_user_id() || $order->get_meta('_abz_membership_applied')) {
+    if (!$order || !$order->get_user_id() || $order->get_meta('_abz_membership_applied') || !$order->is_paid()) {
         return;
     }
     foreach ($order->get_items() as $item) {
@@ -231,7 +231,9 @@ function abz_activate_memberships($order_id): void
     $order->update_meta_data('_abz_membership_applied', 1);
     $order->save();
 }
+// لا تُفعَّل عضوية لطلب لم يُدفع فعلاً (مثل دفعة تجريبية أو تحويل لم يُتحقَّق منه بعد)
 add_action('woocommerce_payment_complete', 'abz_activate_memberships');
+add_action('woocommerce_order_status_processing', 'abz_activate_memberships');
 add_action('woocommerce_order_status_completed', 'abz_activate_memberships');
 
 /** عضوية المستخدم السارية أو null */

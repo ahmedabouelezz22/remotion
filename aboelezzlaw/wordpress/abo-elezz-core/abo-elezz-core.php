@@ -26,6 +26,7 @@ require_once ABZ_CORE_DIR . 'includes/forms.php';
 require_once ABZ_CORE_DIR . 'includes/newsletter.php';
 require_once ABZ_CORE_DIR . 'includes/comments.php';
 require_once ABZ_CORE_DIR . 'includes/woo.php';
+require_once ABZ_CORE_DIR . 'includes/payments.php';
 require_once ABZ_CORE_DIR . 'includes/accounts.php';
 require_once ABZ_CORE_DIR . 'includes/marketplace.php';
 require_once ABZ_CORE_DIR . 'includes/delegate.php';
