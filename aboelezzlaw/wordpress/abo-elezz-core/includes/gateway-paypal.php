@@ -4,17 +4,19 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * وسيلة «PayPal» بالدولار عبر رابط paypal.me: يُحسب المبلغ بالدولار عند تقديم الطلب ويُحفظ
- * معه، ويبقى الطلب «معلّقاً» حتى يتحقّق المالك من وصول المبلغ في حسابه على PayPal.
+ * وسيلة «PayPal» بالدولار. يُحسب المبلغ بالدولار عند تقديم الطلب ويُحفظ معه.
+ * مع رمز التاجر: يدفع العميل في صفحة PayPal ويتأكد الطلب بإشعار PayPal الموثّق (payments.php).
+ * بدونه: رابط paypal.me ويبقى الطلب «معلّقاً» حتى يتحقّق المالك من وصول المبلغ.
  */
 class ABZ_Gateway_PayPal extends WC_Payment_Gateway
 {
     public function __construct()
     {
         $this->id = 'abz_paypal';
-        $this->method_title = 'PayPal (رابط paypal.me بالدولار)';
-        $this->method_description = 'يحوّل قيمة الطلب إلى الدولار بسعر اليوم ويعطي العميل رابط الدفع إلى حسابك على PayPal بالمبلغ الدقيق. '
-            . 'يبقى الطلب «معلّقاً»؛ تحقّق من وصول المبلغ في حسابك على PayPal ثم غيّر حالة الطلب إلى «قيد التنفيذ» أو «مكتمل».';
+        $this->method_title = 'PayPal (بالدولار)';
+        $this->method_description = 'يحوّل قيمة الطلب إلى الدولار بسعر اليوم. مع «رمز التاجر» يدفع العميل في صفحة PayPal لحسابك التجاري، '
+            . 'ويتأكد الطلب تلقائياً حين يصل إشعار PayPal ويُتحقَّق منه. إن لم يصل الإشعار يبقى الطلب «بانتظار الدفع» فتؤكده بنفسك بعد مراجعة حسابك. '
+            . 'بلا رمز التاجر يُعطى العميل رابط paypal.me ويبقى الطلب «معلّقاً» حتى تؤكده.';
         $this->has_fields = false;
         $this->supports = ['products'];
         $this->init_form_fields();
@@ -45,13 +47,19 @@ class ABZ_Gateway_PayPal extends WC_Payment_Gateway
             'description' => [
                 'title' => 'الوصف في صفحة الدفع',
                 'type' => 'textarea',
-                'default' => 'تُحوَّل قيمة الطلب إلى الدولار الأمريكي بسعر اليوم، ثم تدفع من حسابك على PayPal عبر الرابط الذي يظهر لك بعد تقديم الطلب. نؤكد طلبك فور التحقّق من وصول المبلغ.',
+                'default' => 'تُحوَّل قيمة الطلب إلى الدولار الأمريكي بسعر اليوم، وتدفع من حسابك على PayPal في صفحة PayPal الآمنة. نؤكد طلبك فور وصول المبلغ.',
+            ],
+            'merchant_id' => [
+                'title' => 'رمز التاجر في PayPal (Merchant ID)',
+                'type' => 'text',
+                'default' => '',
+                'description' => 'من حسابك التجاري على PayPal: الإعدادات ← معلومات النشاط التجاري. معه يدفع العميل في صفحة PayPal ويتأكد الطلب تلقائياً. اتركه فارغاً لاستخدام رابط paypal.me.',
             ],
             'username' => [
                 'title' => 'اسم حسابك على paypal.me',
                 'type' => 'text',
                 'default' => 'ahmedaboelezz',
-                'description' => 'الجزء الذي يلي paypal.me/ في رابطك.',
+                'description' => 'الجزء الذي يلي paypal.me/ في رابطك. يُستخدم فقط إن لم يُضبط رمز التاجر.',
             ],
             'manual_rate' => [
                 'title' => 'سعر الدولار يدوياً (اختياري)',
@@ -70,7 +78,7 @@ class ABZ_Gateway_PayPal extends WC_Payment_Gateway
 
     public function is_available()
     {
-        if (!parent::is_available() || abz_paypal_link('1.00') === '') {
+        if (!parent::is_available() || (abz_paypal_merchant_id() === '' && abz_paypal_link('1.00') === '')) {
             return false;
         }
         $currency = get_woocommerce_currency();
@@ -94,14 +102,27 @@ class ABZ_Gateway_PayPal extends WC_Payment_Gateway
     {
         $order = wc_get_order($order_id);
         $usd = $order ? abz_usd_amount((float) $order->get_total(), $order->get_currency()) : '';
-        $link = abz_paypal_link($usd);
-        if (!$order || $link === '') {
+        $automatic = abz_paypal_merchant_id() !== '';
+        $link = $automatic ? '' : abz_paypal_link($usd);
+        if (!$order || $usd === '' || (!$automatic && $link === '')) {
             wc_add_notice('تعذّر حساب المبلغ بالدولار الآن. اختر وسيلة دفع أخرى أو حاول بعد قليل.', 'error');
             return ['result' => 'failure'];
         }
         $rate = $order->get_currency() === 'USD' ? 1.0 : abz_usd_rate();
         $order->update_meta_data('_abz_paypal_usd', $usd);
         $order->update_meta_data('_abz_paypal_rate', (string) $rate);
+        if ($automatic) {
+            // يبقى الطلب «بانتظار الدفع» حتى يؤكده إشعار PayPal الموثّق
+            $order->update_meta_data('_abz_paypal_mode', 'checkout');
+            $order->add_order_note(sprintf(
+                'حُوّل العميل إلى PayPal لدفع %1$s USD (سعر الدولار %2$s ج.م، والهامش %3$s%%). يتأكد الطلب تلقائياً حين يصل إشعار PayPal ويُتحقَّق منه.',
+                $usd,
+                $rate,
+                abz_paypal_margin()
+            ));
+            $order->save();
+            return ['result' => 'success', 'redirect' => abz_paypal_checkout_url($order)];
+        }
         $order->update_meta_data('_abz_paypal_link', $link);
         $order->update_status('on-hold', sprintf(
             'بانتظار دفع %1$s USD عبر PayPal (سعر الدولار %2$s ج.م، والهامش %3$s%%). لا تغيّر الحالة إلى «قيد التنفيذ» إلا بعد التأكد من وصول المبلغ في حسابك على PayPal.',

@@ -6,12 +6,15 @@ if (!defined('ABSPATH')) {
 /**
  * الدفع على الموقع.
  *
- * PayPal: لا يقبل الجنيه المصري. وسيلة «PayPal» تحوّل قيمة الطلب إلى الدولار بسعر اليوم
- * وتعطي العميل رابط paypal.me بالمبلغ الدقيق، والطلب يبقى «معلّقاً» حتى يتحقّق المالك من
- * وصول المبلغ إلى حسابه. لا يُعلَّم أي طلب مدفوعاً تلقائياً.
+ * PayPal: لا يقبل الجنيه المصري، فيُحوَّل مبلغ الطلب إلى الدولار بسعر اليوم.
+ *  - الوضع الآلي (رمز التاجر مضبوط): يدفع العميل في صفحة PayPal بالمبلغ الدقيق لحساب
+ *    المؤسسة التجاري، ويتأكد الطلب تلقائياً حين يصل إشعار PayPal (IPN) ويُتحقَّق منه لدى
+ *    PayPal نفسه: المستلم حساب المؤسسة، والعملة والمبلغ مطابقان، والمعاملة غير مكرّرة.
+ *    إن لم يصل الإشعار يبقى الطلب كما هو ويؤكده المالك بنفسه؛ لا تأكيد بلا تحقّق.
+ *  - الوضع اليدوي (بلا رمز تاجر): رابط paypal.me بالمبلغ، ويؤكد المالك الطلب بنفسه.
  *
- * Paymob: لا يُعرض للعملاء إلا في الوضع الحي. الوضع التجريبي يقبل بطاقات اختبار منشورة
- * للعامة، فأي «دفعة» فيه ليست مالاً حقيقياً ويبقى طلبها معلّقاً.
+ * Paymob: خانات البطاقة (Pixel) تظهر للعملاء حتى قبل التفعيل الحي، بقرار المالك، مع
+ * عبارة «قيد التفعيل». أي «دفعة» في الوضع التجريبي ليست مالاً حقيقياً ويبقى طلبها معلّقاً.
  *
  * InstaPay: عبر «التحويل المصرفي المباشر» في WooCommerce (إعدادات فقط، لا كود).
  */
@@ -124,6 +127,198 @@ function abz_paypal_link(string $usd): string
     return $user !== '' && $usd !== '' ? 'https://www.paypal.com/paypalme/' . $user . '/' . $usd . 'USD' : '';
 }
 
+/** رمز التاجر في PayPal (13 حرفاً ورقماً، من «معلومات النشاط التجاري») أو '' */
+function abz_paypal_merchant_id(): string
+{
+    $id = strtoupper(trim((string) (abz_paypal_settings()['merchant_id'] ?? '')));
+    return preg_match('/^[A-Z0-9]{13}$/', $id) ? $id : '';
+}
+
+/** رابط صفحة الدفع في PayPal لطلب بمبلغه بالدولار المحفوظ معه. '' إن تعذّر. */
+function abz_paypal_checkout_url(WC_Order $order): string
+{
+    $merchant = abz_paypal_merchant_id();
+    $usd = (string) $order->get_meta('_abz_paypal_usd');
+    if ($merchant === '' || $usd === '') {
+        return '';
+    }
+    $args = array_filter([
+        'cmd' => '_xclick',
+        'business' => $merchant,
+        'item_name' => mb_substr('طلب رقم ' . $order->get_order_number() . ' — مؤسسة أبو العز للمحاماة', 0, 120),
+        'item_number' => (string) $order->get_order_number(),
+        'amount' => $usd,
+        'currency_code' => 'USD',
+        'quantity' => '1',
+        'invoice' => 'ABZ-' . $order->get_id(),
+        'custom' => $order->get_id() . '|' . $order->get_order_key(),
+        'notify_url' => add_query_arg('wc-api', 'abz_paypal_ipn', home_url('/')),
+        'return' => $order->get_checkout_order_received_url(),
+        'cancel_return' => $order->get_cancel_order_url_raw(),
+        'rm' => '1',
+        'no_shipping' => '1',
+        'no_note' => '1',
+        'charset' => 'utf-8',
+        'email' => $order->get_billing_email(),
+        'first_name' => $order->get_billing_first_name(),
+        'last_name' => $order->get_billing_last_name(),
+    ], fn($v) => $v !== '');
+    return 'https://www.paypal.com/cgi-bin/webscr?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986);
+}
+
+/**
+ * ما يُفعل بإشعار PayPal بعد أن يؤكد PayPal أنه منه. دالة نقية (تُختبر بلا ووردبريس).
+ * $order: exists, key_ok, method, usd (المبلغ المطلوب بالدولار), paid, txn (رقم معاملة مسجّل).
+ * يعيد [الإجراء، الملاحظة]؛ الإجراء: complete | hold | fail | refund | note | ignore.
+ */
+function abz_paypal_ipn_decide(array $ipn, array $order, string $merchant): array
+{
+    $txn = (string) ($ipn['txn_id'] ?? '');
+    $status = (string) ($ipn['payment_status'] ?? '');
+    if (!empty($ipn['test_ipn'])) {
+        return ['ignore', 'إشعار من بيئة PayPal التجريبية'];
+    }
+    if ($merchant === '' || strcasecmp((string) ($ipn['receiver_id'] ?? ''), $merchant) !== 0) {
+        return ['ignore', 'المستلم ليس حساب المؤسسة'];
+    }
+    if (empty($order['exists']) || empty($order['key_ok']) || ($order['method'] ?? '') !== 'abz_paypal') {
+        return ['ignore', 'طلب غير معروف'];
+    }
+    $usd = (string) ($order['usd'] ?? '');
+    $gross = number_format(abs((float) ($ipn['mc_gross'] ?? 0)), 2, '.', '');
+    $currency = strtoupper((string) ($ipn['mc_currency'] ?? ''));
+    switch ($status) {
+        case 'Completed':
+            if (!empty($order['paid'])) {
+                return ['ignore', 'الطلب مدفوع من قبل'];
+            }
+            if ($txn !== '' && $txn === (string) ($order['txn'] ?? '')) {
+                return ['ignore', 'معاملة مكرّرة'];
+            }
+            if ($currency !== 'USD' || $usd === '' || $gross !== $usd) {
+                return ['hold', sprintf('وصلت دفعة PayPal بمبلغ %s %s والمطلوب %s USD (المعاملة %s). راجع حسابك على PayPal قبل تأكيد الطلب.', $gross, $currency, $usd ?: '?', $txn)];
+            }
+            return ['complete', sprintf('تم الدفع عبر PayPal: %s USD — رقم المعاملة %s.', $gross, $txn)];
+        case 'Pending':
+            $reasons = [
+                'multi_currency' => 'يلزم قبول الدفعة يدوياً من حسابك على PayPal لأنها بعملة غير مفعّلة فيه',
+                'paymentreview' => 'الدفعة قيد مراجعة PayPal',
+                'unilateral' => 'الحساب المستلم غير مكتمل التسجيل',
+                'verify' => 'يلزم توثيق حسابك على PayPal لاستلام الدفعة',
+                'echeck' => 'الدفع بشيك إلكتروني لم يُصرف بعد',
+                'intl' => 'يلزم قبول الدفعة الدولية يدوياً من حسابك على PayPal',
+            ];
+            $reason = $reasons[(string) ($ipn['pending_reason'] ?? '')] ?? ('السبب: ' . sanitize_key((string) ($ipn['pending_reason'] ?? 'غير مذكور')));
+            return ['hold', sprintf('دفعة PayPal معلّقة (%s USD): %s. المعاملة %s.', $gross, $reason, $txn)];
+        case 'Denied':
+        case 'Failed':
+        case 'Expired':
+        case 'Voided':
+            return empty($order['paid'])
+                ? ['fail', sprintf('لم تكتمل دفعة PayPal (%s). المعاملة %s.', $status, $txn)]
+                : ['note', sprintf('إشعار PayPal بحالة %s لطلب مدفوع. المعاملة %s.', $status, $txn)];
+        case 'Refunded':
+            return (float) $gross >= (float) $usd && $usd !== ''
+                ? ['refund', sprintf('رُدّ المبلغ كاملاً عبر PayPal (%s USD). المعاملة %s.', $gross, $txn)]
+                : ['note', sprintf('رُدّ جزء من المبلغ عبر PayPal (%s USD). المعاملة %s.', $gross, $txn)];
+        case 'Reversed':
+            return ['hold', sprintf('سحب العميل الدفعة أو فتح نزاعاً في PayPal (%s USD). المعاملة %s. راجع حسابك.', $gross, $txn)];
+        case 'Canceled_Reversal':
+            return ['note', sprintf('أُغلق النزاع وعاد المبلغ (%s USD). المعاملة %s.', $gross, $txn)];
+    }
+    return ['note', sprintf('إشعار PayPal بحالة «%s». المعاملة %s.', sanitize_text_field($status), $txn)];
+}
+
+/*
+ * إشعار الدفع من PayPal (IPN): يُعاد إلى PayPal كما وصل ليؤكد أنه منه (VERIFIED)، ثم يُطبَّق
+ * القرار. تعذّر الاتصال بـ PayPal يُرجع 503 فيعيد PayPal الإرسال لاحقاً؛ الإشعار المزوّر يُهمل.
+ */
+add_action('woocommerce_api_abz_paypal_ipn', 'abz_paypal_ipn');
+function abz_paypal_ipn(): void
+{
+    $raw = (string) file_get_contents('php://input');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || $raw === '') {
+        status_header(200);
+        exit;
+    }
+    $log = function_exists('wc_get_logger') ? wc_get_logger() : null;
+    $ctx = ['source' => 'abz-paypal'];
+    $check = wp_safe_remote_post('https://ipnpb.paypal.com/cgi-bin/webscr', [
+        'timeout' => 30,
+        'httpversion' => '1.1',
+        'headers' => ['Content-Type' => 'application/x-www-form-urlencoded', 'Connection' => 'Close'],
+        'body' => 'cmd=_notify-validate&' . $raw,
+    ]);
+    parse_str($raw, $ipn);
+    $txn = sanitize_text_field((string) ($ipn['txn_id'] ?? ''));
+    if (is_wp_error($check) || (int) wp_remote_retrieve_response_code($check) !== 200) {
+        $log && $log->warning('تعذّر التحقق من إشعار PayPal الآن، سيعيده PayPal. txn=' . $txn, $ctx);
+        status_header(503);
+        exit;
+    }
+    if (trim((string) wp_remote_retrieve_body($check)) !== 'VERIFIED') {
+        $log && $log->warning('إشعار PayPal غير موثّق فأُهمل. txn=' . $txn, $ctx);
+        status_header(200);
+        exit;
+    }
+    [$order_id, $key] = array_pad(explode('|', (string) ($ipn['custom'] ?? ''), 2), 2, '');
+    $order = wc_get_order(absint($order_id));
+    $facts = [
+        'exists' => (bool) $order,
+        'key_ok' => $order && $key !== '' && hash_equals($order->get_order_key(), (string) $key),
+        'method' => $order ? $order->get_payment_method() : '',
+        'usd' => $order ? (string) $order->get_meta('_abz_paypal_usd') : '',
+        'paid' => $order ? $order->is_paid() : false,
+        'txn' => $order ? (string) $order->get_transaction_id() : '',
+    ];
+    [$action, $note] = abz_paypal_ipn_decide($ipn, $facts, abz_paypal_merchant_id());
+    $log && $log->info(sprintf('إشعار PayPal موثّق: الطلب %d، المعاملة %s، الحالة %s ← %s (%s)', absint($order_id), $txn, sanitize_text_field((string) ($ipn['payment_status'] ?? '')), $action, $note), $ctx);
+    // قفل ذرّي يمنع معالجة الإشعار نفسه مرتين إن أعاده PayPal في اللحظة نفسها
+    $lock = 'abz_ipn_' . md5($txn . '|' . ($ipn['payment_status'] ?? ''));
+    if ($order && $action !== 'ignore' && add_option($lock, time(), '', false)) {
+        try {
+            if ($action === 'complete') {
+                $order->payment_complete($txn);
+                $order->add_order_note($note);
+            } elseif ($action === 'hold') {
+                $order->update_status('on-hold', $note);
+            } elseif ($action === 'fail') {
+                $order->update_status('failed', $note);
+            } elseif ($action === 'refund') {
+                $order->update_status('refunded', $note);
+            } else {
+                $order->add_order_note($note);
+            }
+        } finally {
+            delete_option($lock);
+        }
+    }
+    status_header(200);
+    exit;
+}
+
+/** للعميل بعد الرجوع من PayPal: إن لم يتأكد الدفع بعد، رابط لإكماله */
+function abz_paypal_checkout_box(WC_Order $order): string
+{
+    if ($order->get_meta('_abz_paypal_mode') !== 'checkout') {
+        return '';
+    }
+    $usd = (string) $order->get_meta('_abz_paypal_usd');
+    if ($order->has_status('on-hold')) {
+        return '<section class="abz-pay-box" style="border:1px solid #d9c9a3;border-radius:12px;padding:16px 20px;margin:0 0 24px;background:#fffaf0">'
+            . '<p style="margin:0">وصلنا إشعار دفعتك عبر PayPal وهو قيد المراجعة، وسنؤكد طلبك ونراسلك فور اكتمالها.</p></section>';
+    }
+    $link = $order->needs_payment() ? abz_paypal_checkout_url($order) : '';
+    if ($link === '') {
+        return '';
+    }
+    return '<section class="abz-pay-box" style="border:1px solid #d9c9a3;border-radius:12px;padding:16px 20px;margin:0 0 24px;background:#fffaf0">'
+        . '<h2 style="margin:0 0 8px;font-size:1.2em">الدفع عبر PayPal</h2>'
+        . '<p style="margin:0 0 12px">إن كنت أتممت الدفع فسيتأكد طلبك تلقائياً خلال دقائق ويصلك بريد بذلك. وإن لم تُتمّه بعد:</p>'
+        . '<p style="margin:0"><a href="' . esc_url($link) . '" rel="noopener" style="display:inline-block;background:#0070ba;color:#fff;padding:10px 22px;border-radius:24px;text-decoration:none;font-weight:700">ادفع <span dir="ltr">' . esc_html($usd) . ' USD</span> عبر PayPal</a></p>'
+        . '</section>';
+}
+
 /** عملات يقبلها PayPal (قائمة إضافة WooCommerce PayPal Payments نفسها) */
 function abz_paypal_currencies(): array
 {
@@ -169,14 +364,14 @@ function abz_paypal_instructions(WC_Order $order, bool $plain = false): string
 add_action('woocommerce_thankyou_abz_paypal', function ($order_id) {
     $order = wc_get_order($order_id);
     if ($order) {
-        echo abz_paypal_instructions($order); // phpcs:ignore -- مُهرَّب في الدالة
+        echo abz_paypal_instructions($order) . abz_paypal_checkout_box($order); // phpcs:ignore -- مُهرَّب في الدالتين
     }
 }, 5);
 
 add_action('woocommerce_view_order', function ($order_id) {
     $order = wc_get_order($order_id);
     if ($order && $order->get_payment_method() === 'abz_paypal') {
-        echo abz_paypal_instructions($order); // phpcs:ignore
+        echo abz_paypal_instructions($order) . abz_paypal_checkout_box($order); // phpcs:ignore
     }
 }, 5);
 
@@ -201,10 +396,10 @@ add_filter('woocommerce_available_payment_gateways', function ($gateways) {
         return $gateways;
     }
     $staff = current_user_can('manage_woocommerce');
-    // Paymob التجريبي للمالك وحده (للاختبار)
-    if (!$staff && !abz_paymob_is_live()) {
+    // قبل التفعيل الحي: خيار Paymob واحد للعملاء هو خانات البطاقة (Pixel)، لا ثلاثة خيارات متكررة
+    if (!$staff && !abz_paymob_is_live() && isset($gateways['paymob-pixel'])) {
         foreach (array_keys($gateways) as $id) {
-            if (strpos((string) $id, 'paymob') === 0) {
+            if (strpos((string) $id, 'paymob') === 0 && $id !== 'paymob-pixel') {
                 unset($gateways[$id]);
             }
         }
@@ -226,30 +421,38 @@ add_filter('woocommerce_available_payment_gateways', function ($gateways) {
 }, 1000);
 
 /*
- * نقاط Paymob العامة لدفع «Pixel» تُنشئ الطلب خارج فحص وسائل الدفع في WooCommerce؛
- * تُغلق أمام غير المالك ما دام Paymob تجريبياً.
+ * اسم خانات البطاقة للعملاء بالعربي، ومعه «قيد التفعيل» ما دام Paymob تجريبياً: البطاقات
+ * الحقيقية لا تُقبل قبل التفعيل الحي، فلا يُفاجأ العميل بالرفض.
  */
-function abz_paymob_block_test_ajax(): void
-{
-    if (!abz_paymob_is_live() && !current_user_can('manage_woocommerce')) {
-        wp_send_json_error(['message' => 'الدفع عبر Paymob غير متاح حالياً.'], 403);
+add_filter('option_woocommerce_paymob-pixel_settings', function ($settings) {
+    // في لوحة التحكم (ومنها admin-ajax) تبقى القيمة المحفوظة كما هي حتى لا تُحفظ هذه الصيغة فوقها
+    if (!is_array($settings) || is_admin()) {
+        return $settings;
     }
-}
-foreach (['create_order', 'update_pixel_data', 'paymob_sync_pixel_intention'] as $abz_action) {
-    add_action('wp_ajax_' . $abz_action, 'abz_paymob_block_test_ajax', 0);
-    add_action('wp_ajax_nopriv_' . $abz_action, 'abz_paymob_block_test_ajax', 0);
-}
-unset($abz_action);
+    $settings['title'] = 'بطاقة بنكية — فيزا / ماستركارد' . (abz_paymob_is_live() ? '' : ' (قيد التفعيل)');
+    return $settings;
+});
 
-/* «دفعة» Paymob في الوضع التجريبي ليست مالاً حقيقياً: يبقى الطلب معلّقاً بملاحظة واضحة */
+/*
+ * «دفعة» Paymob في الوضع التجريبي ليست مالاً حقيقياً: يبقى الطلب معلّقاً بملاحظة واضحة.
+ * هذا هو الحاجز الذي يمنع طلباً «مدفوعاً» ببطاقات الاختبار المنشورة، وخانات البطاقة ظاهرة للعملاء.
+ */
+function abz_paymob_test_payment(?WC_Order $order): bool
+{
+    return $order && strpos((string) $order->get_payment_method(), 'paymob') === 0 && !abz_paymob_is_live();
+}
+
+// الفلتر قد يُستدعى لمجرد معرفة الحالة المتوقعة، فلا أثر جانبياً فيه؛ الملاحظة تُكتب عند الدفع الفعلي فقط
 add_filter('woocommerce_payment_complete_order_status', function ($status, $order_id, $order = null) {
-    $order = $order instanceof WC_Order ? $order : wc_get_order($order_id);
-    if ($order && strpos((string) $order->get_payment_method(), 'paymob') === 0 && !abz_paymob_is_live()) {
-        $order->add_order_note('Paymob في الوضع التجريبي: هذه دفعة اختبار ولم يُحصَّل أي مبلغ حقيقي، فبقي الطلب «معلّقاً».');
-        return 'on-hold';
-    }
-    return $status;
+    return abz_paymob_test_payment($order instanceof WC_Order ? $order : wc_get_order($order_id)) ? 'on-hold' : $status;
 }, PHP_INT_MAX, 3);
+
+add_action('woocommerce_payment_complete', function ($order_id) {
+    $order = wc_get_order($order_id);
+    if (abz_paymob_test_payment($order ?: null)) {
+        $order->add_order_note('Paymob في الوضع التجريبي: هذه دفعة اختبار ولم يُحصَّل أي مبلغ حقيقي، فبقي الطلب «معلّقاً».');
+    }
+});
 
 /*
  * عنوان إشعار الدفع والرجوع مع كل دفعة: إعدادات التكامل في حساب Paymob قد تبقى على نطاق قديم
@@ -265,11 +468,13 @@ add_filter('paymob_intention_data', function ($data) {
 }, 20);
 
 /*
- * خلل في Paymob 4.1.16: معالج الرجوع بعد الدفع (?wc-api=paymob_callback) ينشئ Paymob_Gateway،
- * وهذه لا تُحمَّل بعد «الإعداد اليدوي» لأنه يحذف بوابتها القديمة، فيتوقف تأكيد الدفع بخطأ فادح.
+ * خلل في Paymob 4.1.16: الإضافة تنشئ Paymob_Gateway عند الدفع (PaymobOrder) وعند الرجوع بعد
+ * الدفع (?wc-api=paymob_callback)، وهذه لا تُحمَّل بعد «الإعداد اليدوي» لأنه يحذف بوابتها القديمة،
+ * فيتوقف الدفع وتأكيده بخطأ فادح (500). تُحمَّل هنا مع بوابات WooCommerce نفسها.
  */
-add_action('woocommerce_api_paymob_callback', function () {
-    if (class_exists('Paymob_Gateway', false)) {
+function abz_paymob_load_gateway_class(): void
+{
+    if (class_exists('Paymob_Gateway', false) || !class_exists('WC_Payment_Gateway') || !class_exists('Paymob_WooCommerce', false)) {
         return;
     }
     $dir = WP_PLUGIN_DIR . '/paymob-for-woocommerce/includes/gateways/';
@@ -280,4 +485,9 @@ add_action('woocommerce_api_paymob_callback', function () {
         require_once $dir . 'class-paymob-payment.php';
     }
     require_once $dir . 'class-gateway-paymob.php';
-}, 1);
+}
+add_filter('woocommerce_payment_gateways', function ($gateways) {
+    abz_paymob_load_gateway_class();
+    return $gateways;
+}, 999);
+add_action('woocommerce_api_paymob_callback', 'abz_paymob_load_gateway_class', 1);
