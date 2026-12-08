@@ -256,8 +256,9 @@ function abz_is_english(): bool
 function abz_nav(): array
 {
     $abz_nl = abz_page_lang();
+    if ($abz_nl === '' && function_exists('abz_foreign_lang_of') && is_singular(['product', 'post'])) { $abz_fl = abz_foreign_lang_of(get_queried_object_id()); if (in_array($abz_fl, ['fr', 'zh'], true)) { $abz_nl = $abz_fl; } } // abz_fx_nav: French and Chinese products and articles use their own menu
     if ($abz_nl !== '' && $abz_nl !== 'fr' && function_exists('abz_nav_' . $abz_nl)) { return ('abz_nav_' . $abz_nl)(); }
-    if (abz_is_french()) {
+    if ($abz_nl === 'fr') {
         return [
             ['label' => 'Accueil', 'href' => home_url('/fr/')],
             ['label' => 'À propos', 'href' => home_url('/fr/a-propos/')],
@@ -270,6 +271,7 @@ function abz_nav(): array
                 ['Bibliothèque juridique', home_url('/fr/bibliotheque/')],
                 ['Questions fréquentes', home_url('/fr/questions-frequentes/')],
                 ['Nos clients', home_url('/fr/nos-clients/')],
+                ['Notre équipe', home_url('/fr/notre-equipe/')],
                 ['Mission et valeurs', home_url('/fr/mission-et-valeurs/')],
                 ['Rejoignez-nous', home_url('/fr/rejoignez-nous/')],
             ]],
@@ -295,7 +297,7 @@ function abz_nav(): array
                 ['Legal academy', home_url('/en/legal-academy/'), 'Coming soon'],
             ]],
             ['label' => 'Support', 'items' => [
-                ['All ways to support (Arabic page)', abz_url('support')],
+                ['All ways to support', abz_url('support')],
                 ['InstaPay (inside Egypt)', 'https://ipn.eg/S/abouelezz1/instapay/4JsRhc'],
                 ['PayPal (any country)', 'https://paypal.me/ahmedaboelezz'],
                 ['Patreon (monthly)', 'https://patreon.com/AboElezzLawFirm'],

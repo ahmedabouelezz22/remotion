@@ -13,6 +13,7 @@ define('ABZ_THEME_VERSION', '1.0.0');
 require_once get_template_directory() . '/inc/icons.php';
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/content.php';
+require_once get_template_directory() . '/inc/i18n-fixes.php';
 
 add_action('after_setup_theme', function () {
     add_theme_support('title-tag');
@@ -686,6 +687,8 @@ function abz_lang_link_table() {
         'privacy' => ['en' => 'privacy-policy', 'fr' => 'politique-de-confidentialite', 'zh' => 'privacy-policy'],
         'services' => ['en' => 'our-services', 'fr' => 'nos-services', 'zh' => 'our-services'],
         'sectors' => ['en' => 'sectors', 'fr' => 'secteurs', 'zh' => 'sectors'],
+        'team' => ['en' => 'our-team', 'fr' => 'notre-equipe', 'zh' => 'our-team'],
+        'delete-account' => ['en' => 'delete-account', 'fr' => 'supprimer-le-compte', 'zh' => 'delete-account'],
     ];
 }
 function abz_lang_service_table() {
@@ -749,9 +752,11 @@ function abz_flag_urls() {
         if ($cur === 'ar') {
             if (isset($t[$seg])) { $arSlug = $seg; }
             if ($seg === 'services' && $sub !== '' && isset($sv[$sub])) { $arSlug = 'services'; $arSub = $sub; }
+            if ($seg === 'sectors' && $sub !== '' && preg_match('#^[a-z0-9\-]+$#', $sub)) { $arSlug = 'sectors'; $arSub = $sub; }
         } else {
             foreach ($t as $k => $v) { if (isset($v[$cur]) && $v[$cur] === $seg) { $arSlug = $k; break; } }
             if ($arSlug === 'services' && $sub !== '') { foreach ($sv as $k => $v) { if (isset($v[$cur]) && $v[$cur] === $sub) { $arSub = $k; } } }
+            if ($arSlug === 'sectors' && $sub !== '' && preg_match('#^[a-z0-9\-]+$#', $sub)) { $arSub = $sub; }
         }
     }
     $out = ['cur' => $cur];
@@ -762,6 +767,7 @@ function abz_flag_urls() {
         elseif ($arSlug !== '' && isset($t[$arSlug][$L])) {
             $p = $t[$arSlug][$L];
             if ($arSlug === 'services' && $arSub !== '' && isset($sv[$arSub][$L])) { $p .= '/' . $sv[$arSub][$L]; }
+            if ($arSlug === 'sectors' && $arSub !== '') { $p .= '/' . $arSub; }
             if (abz_lang_page_ok($L, $p)) { $u = $home . $L . '/' . $p . '/'; }
         }
         $out[$L] = $u;
@@ -813,6 +819,8 @@ function abz_hreflang_paths(): array
     $abz_g = [
         ['/', '/en/', '/fr/', '/zh/'],
         ['/about/', '/en/about-us/', '/fr/a-propos/', '/zh/about-us/'],
+        ['/team/', '/en/our-team/', '/fr/notre-equipe/', '/zh/our-team/'],
+        ['/delete-account/', '/en/delete-account/', '/fr/supprimer-le-compte/', '/zh/delete-account/'],
         ['/mission-values/', '/en/our-mission/', '/fr/mission-et-valeurs/', '/zh/our-mission/'],
         ['/clients/', '/en/our-clients/', '/fr/nos-clients/', '/zh/our-clients/'],
         ['/careers/', '/en/join-us/', '/fr/rejoignez-nous/', '/zh/join-us/'],
