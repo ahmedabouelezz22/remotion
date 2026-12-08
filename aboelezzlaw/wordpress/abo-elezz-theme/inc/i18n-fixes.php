@@ -149,6 +149,55 @@ function abz_fx_msg_map(string $abz_l): array
     return $abz_out;
 }
 
+/**
+ * Titles of channel videos published after the existing title translations (English, French, Chinese).
+ * Translated from the Arabic titles on 2026-12-08. Newer videos keep their Arabic title until added here.
+ */
+function abz_fx_video_titles(string $abz_l): array
+{
+    $abz_i = ['en' => 0, 'fr' => 1, 'zh' => 2][$abz_l] ?? null;
+    if ($abz_i === null) {
+        return [];
+    }
+    $abz_rows = [
+        'إيه هو القرض قانونًا؟' => ['What is a loan in law?', 'Qu’est-ce qu’un prêt en droit ?', '法律上的借贷是什么？'],
+        'عقد القرض: إيه هو وإمتى المقرض يطالب بالرد؟' => ['The loan contract: what is it, and when can the lender demand repayment?', 'Le contrat de prêt : de quoi s’agit-il, et quand le prêteur peut-il exiger le remboursement ?', '借贷合同：它是什么，出借人何时可以要求返还？'],
+        'انتهت الوكالة والوكيل بدأ شغل' => ['The agency had ended, and the agent went ahead and acted', 'Le mandat avait pris fin, et le mandataire a quand même agi', '代理已经终止，代理人却开始行事'],
+        'الصلح والتنازل بالوكالة' => ['Settlement and waiver through an agent', 'Transaction et renonciation par mandataire', '通过代理人进行和解与放弃权利'],
+        'البيع بالوكالة: محتاج توكيل خاص' => ['Selling through an agent: you need a special power of attorney', 'Vendre par mandataire : il faut une procuration spéciale', '通过代理人出售：需要特别授权委托书'],
+        'التوكيل العام مش بيعمل كل حاجة' => ['A general power of attorney does not cover everything', 'La procuration générale ne permet pas tout', '一般授权委托书并非无所不能'],
+        'إيه هي الوكالة؟' => ['What is agency?', 'Qu’est-ce que le mandat ?', '什么是代理？'],
+        'الوكالة: إيه حدود التوكيل، وإمتى لازم توكيل خاص؟' => ['Agency: what are the limits of a power of attorney, and when is a special one required?', 'Le mandat : quelles sont les limites d’une procuration, et quand faut-il une procuration spéciale ?', '代理：授权委托有哪些限制，何时必须使用特别授权？'],
+        'وديعة من غير ورق' => ['A deposit without paperwork', 'Un dépôt sans écrit', '没有书面凭证的寄存'],
+        'وديعة فلوس: وديعة ولا قرض؟' => ['Depositing money: a deposit or a loan?', 'Un dépôt d’argent : dépôt ou prêt ?', '寄存金钱：是寄存还是借贷？'],
+        'سلمها لحد تاني من غير إذنك' => ['He handed it to someone else without your permission', 'Il l’a remis à quelqu’un d’autre sans votre accord', '他未经您同意就交给了别人'],
+        'حاجة عند صاحبك: لازم يردها عينًا' => ['Your property with a friend: he must return the item itself', 'Un bien confié à un ami : il doit restituer la chose elle-même', '寄放在朋友处的物品：他必须返还原物'],
+        'إيه هي الوديعة؟' => ['What is a deposit?', 'Qu’est-ce que le dépôt ?', '什么是寄存？'],
+        'الوديعة: لما تسيب حاجة أو فلوس عند حد، إيه اللي يحميك؟' => ['Deposit: when you leave property or money with someone, what protects you?', 'Le dépôt : quand vous laissez un bien ou de l’argent chez quelqu’un, qu’est-ce qui vous protège ?', '寄存：当您把物品或钱交给他人保管时，什么能保护您？'],
+        'نصيب الشريك الخارج بيتحسب إزاي؟' => ['How is a departing partner’s share calculated?', 'Comment calcule-t-on la part de l’associé qui se retire ?', '退出合伙人的份额如何计算？'],
+        'شنطة على الطريق الدائري.. والحكاية جوه شنطة' => ['A Bag on the Ring Road: The Story Inside the Bag', 'Un sac sur le périphérique : l’histoire à l’intérieur du sac', '环路上的一只包：故事就在包里'],
+        'جواز يومين بميتين ألف.. ودفنوه في عربية مولّعة' => ['A Two-Day Marriage for Two Hundred Thousand, and a Burial in a Burning Car', 'Un mariage de deux jours pour deux cent mille, et un corps dans une voiture en flammes', '两天的婚姻、二十万，以及燃烧汽车里的尸体'],
+        'المؤثر اللي كان بيصوّر أماكن جرائمه' => ['The Influencer Who Filmed the Scenes of His Crimes', 'L’influenceur qui filmait les lieux de ses crimes', '拍摄自己犯罪现场的网红'],
+        'القدوة الكذابة.. شاب قال إنه مريض سرطان والناس ساعدته' => ['The False Role Model: A Young Man Who Claimed to Have Cancer, and the People Who Helped Him', 'Le faux modèle : un jeune homme qui se disait atteint d’un cancer, et les gens qui l’ont aidé', '虚假的榜样：一个谎称患癌的年轻人，以及帮助他的人们'],
+        'الملكة في بيتها.. والجثة في بدروم العمارة' => ['The Queen in Her Home, and the Body in the Building’s Basement', 'La reine chez elle, et le corps au sous-sol de l’immeuble', '在家中的女王，以及楼房地下室里的尸体'],
+        'الطلب الأخير.. الست اللي ما اتوضتش في ليلة الإعدام' => ['The Last Request: The Woman Who Did Not Perform Ablution on the Night of Her Execution', 'La dernière demande : la femme qui n’a pas fait ses ablutions la nuit de son exécution', '最后的请求：行刑之夜没有做小净的女人'],
+        'ابتسامة الموت.. استراحة على الطريق وتلاتاشر تاجر اختفوا' => ['The Smile of Death: A Roadside Rest Stop and Thirteen Traders Who Vanished', 'Le sourire de la mort : une aire de repos et treize commerçants disparus', '死亡的微笑：路边休息站与十三名失踪的商人'],
+        'سر مدفون.. الدكتور والمهندس وتلاتة عاشوا على جريمة قديمة' => ['A Buried Secret: The Doctor, the Engineer and Three People Who Lived on an Old Crime', 'Un secret enterré : le médecin, l’ingénieur et trois personnes qui ont vécu d’un vieux crime', '被掩埋的秘密：医生、工程师和三个靠一桩旧案过活的人'],
+        'أختين وسواق توك توك.. والراجل اللي مات وهو مربوط' => ['Two Sisters and a Tuk-Tuk Driver, and the Man Who Died Tied Up', 'Deux sœurs et un chauffeur de tuk-tuk, et l’homme mort ligoté', '两姐妹和一名嘟嘟车司机，以及被绑着死去的男人'],
+        'الشوال على شط الترعة.. والرباط اللي عرّفهم على عمتهم' => ['The Sack on the Canal Bank, and the Cord That Identified Their Aunt', 'Le sac au bord du canal, et le lien qui leur a fait reconnaître leur tante', '运河岸边的麻袋，以及让他们认出姑姑的那根绳子'],
+        'الست اللي ماتت في سريرها.. والدوا اللي كان زيادة عن حسابه' => ['The Woman Who Died in Her Bed, and the Medicine That Was More Than It Should Have Been', 'La femme morte dans son lit, et le médicament en trop', '死在自己床上的女人，以及超出剂量的药'],
+        'الداية قالت لها ابنك مات.. وهو عايش في بيت باشا' => ['The Midwife Told Her Her Son Had Died, While He Was Living in a Pasha’s House', 'La sage-femme lui a dit que son fils était mort, alors qu’il vivait chez un pacha', '接生婆告诉她儿子死了，而他其实活在一位帕夏的家中'],
+        'السجادة تحت العمارة.. والراجل اللي مات من غير ما حد لمسه' => ['The Carpet Under the Building, and the Man Who Died Without Anyone Touching Him', 'Le tapis sous l’immeuble, et l’homme mort sans que personne ne le touche', '楼下的地毯，以及无人触碰却死去的男人'],
+        'البشعة.. والست اللي اتدفنت قبل ما حد يعرف إنها اتقتلت' => ['The Bisha Ordeal, and the Woman Buried Before Anyone Knew She Had Been Killed', 'L’épreuve de la bisha, et la femme enterrée avant que quiconque sache qu’elle avait été tuée', '“比沙”神判，以及在无人知晓她被杀之前就已下葬的女人'],
+        'بياع الخضار.. والراجل اللي سرق تسع شقق من نفس الشارع' => ['The Greengrocer, and the Man Who Robbed Nine Flats on the Same Street', 'Le marchand de légumes, et l’homme qui a cambriolé neuf appartements dans la même rue', '菜贩，以及在同一条街上偷了九套公寓的男人'],
+    ];
+    $abz_out = [];
+    foreach ($abz_rows as $abz_ar => $abz_tr) {
+        $abz_out[$abz_ar] = $abz_tr[$abz_i];
+    }
+    return $abz_out;
+}
+
 /** Arabic labels used in attributes (aria-label, title, alt, placeholder) of the shared header, footer and WooCommerce. */
 function abz_fx_attr_map(string $abz_l): array
 {
@@ -296,7 +345,7 @@ function abz_fx_filter_html(string $html, string $abz_l): string
     }, $html);
 
     // 1) Arabic labels in attributes.
-    $abz_am = abz_fx_attr_map($abz_l);
+    $abz_am = array_merge(abz_fx_video_titles($abz_l), abz_fx_attr_map($abz_l));
     $html = preg_replace_callback('#\b(aria-label|title|alt|placeholder)="([^"]*)"#u', function ($m) use ($abz_am) {
         if (!preg_match('/[\x{0600}-\x{06FF}]/u', $m[2]) || $m[2] === 'العربية') {
             return $m[0];
@@ -309,7 +358,7 @@ function abz_fx_filter_html(string $html, string $abz_l): string
     if ($abz_l === 'zh' && abz_fx_page_ok('zh', 'our-team')) {
         $abz_tm['我们的团队（阿拉伯语）'] = '我们的团队';
     }
-    $abz_tm = array_merge(abz_fx_msg_map($abz_l), $abz_tm);
+    $abz_tm = array_merge(abz_fx_msg_map($abz_l), abz_fx_video_titles($abz_l), $abz_tm);
     if ($abz_tm) {
         $html = strtr($html, $abz_tm);
     }
