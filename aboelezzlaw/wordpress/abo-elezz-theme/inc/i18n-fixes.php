@@ -243,6 +243,7 @@ function abz_fx_attr_map(string $abz_l): array
         'حسابي' => ['My account', 'Mon compte', '我的账户'],
         'بحث' => ['Search', 'Rechercher', '搜索'],
         ' خلاصة التعليقات' => [' comments feed', ' flux des commentaires', ' 评论订阅'],
+        'خلاصة نتائج البحث عن' => ['Search results feed for', 'Flux des résultats de recherche pour', '搜索结果订阅：'],
     ];
     $abz_i = ['en' => 0, 'fr' => 1, 'zh' => 2][$abz_l] ?? null;
     if ($abz_i === null) {
