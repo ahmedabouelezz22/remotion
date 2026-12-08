@@ -144,9 +144,17 @@ abz_page_hero('للمحامين ومكاتب المحاماة', 'إنابة', $h
                 <?php echo abz_button(wp_login_url(abz_delegate_url()), 'لديّ حساب', 'ghost', 'sm'); ?>
               </div>
             <?php else : [$type, $state] = abz_account_state($uid); ?>
-              <h2 class="text-lg text-navy-900"><?php echo $state === 'pending' ? 'حسابك قيد المراجعة' : 'الخدمة للمحامين المعتمدين'; ?></h2>
-              <p class="mt-2 leading-8 text-slate-700"><?php echo $state === 'pending' ? 'نراجع بيانات حسابك، وتُفعَّل الخدمة فور الاعتماد وتصلك رسالة بذلك.' : 'خدمة إنابة متاحة لحسابات المحامين ومكاتب المحاماة وشركاء المؤسسة المعتمدة. إن كنت محامياً فراسلنا لتعديل نوع حسابك.'; ?></p>
-              <div class="mt-4"><?php echo abz_button(abz_url('contact'), 'راسلنا', 'primary', 'sm'); ?></div>
+              <h2 class="text-lg text-navy-900"><?php echo $state === 'pending' ? 'حسابك قيد المراجعة' : ($state === 'rejected' ? 'طلب حسابك لم يُعتمد' : 'الخدمة للمحامين المعتمدين'); ?></h2>
+              <p class="mt-2 leading-8 text-slate-700"><?php echo $state === 'pending' ? 'نراجع بيانات حسابك، وتُفعَّل الخدمة فور الاعتماد وتصلك رسالة بذلك.' : ($state === 'rejected' ? 'لم نعتمد بيانات حسابك السابقة. أعد إرسال بياناتك مع صورة واضحة لكارنيه النقابة.' : 'خدمة إنابة متاحة لحسابات المحامين ومكاتب المحاماة المعتمدة. أكمل بيانات المحامي: المحافظة، العنوان، رقم القيد بالنقابة، كارنيه النقابة، وصورتك — ونراجعها ونعتمد حسابك.'); ?></p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <?php if ($state === 'pending') : ?>
+                  <?php echo abz_button(home_url('/my-account/'), 'حالة الحساب', 'outline', 'sm'); ?>
+                  <?php echo abz_button(abz_url('contact'), 'تواصل معنا', 'ghost', 'sm'); ?>
+                <?php else : ?>
+                  <?php echo abz_button(home_url('/my-account/?type=lawyer#customer_login'), 'أكمل بيانات المحامي', 'primary', 'sm'); ?>
+                  <?php echo abz_button(wp_login_url(abz_delegate_url()), 'لديّ حساب محامٍ', 'outline', 'sm'); ?>
+                <?php endif; ?>
+              </div>
             <?php endif; ?>
           </div>
         </aside>

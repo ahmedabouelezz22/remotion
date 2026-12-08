@@ -93,13 +93,21 @@ function abz_video_series(array $video): string
             return 'labour';
         }
     }
+    // abz_series_v2
+    $ch = (string) ($video['channel'] ?? '');
+    if ($ch === 'قناة أحمد أبو العز') {
+        return 'cases';
+    }
+    if ($ch === 'قناة المؤسسة') {
+        return 'civil';
+    }
     return 'general';
 }
 
 /** عنوان الفيديو بالإنجليزية: ترجمة معتمدة للفيديوهات المعروفة، والعنوان الأصلي لأي فيديو جديد */
 function abz_video_title_en(array $video): string
 {
-    static $map = ['naySe-mS8rI' => 'The Court Ruled: three rulings on annulling arbitration awards, two rejected and one accepted', 'YvJembokZuk' => 'Dealt with someone of limited legal capacity? What happens', 'cOVKRJJAJKk' => 'Interdiction: the insane, the mentally impaired, the spendthrift and the heedless', 'I5p6g-kKcxU' => 'The minor with discernment: from age seven to twenty-one', 'zsPzzs-NIBg' => 'The child without discernment', 'Z3rVppK1JR4' => 'Full legal capacity', '_8STQbwAwnY' => 'Found out your consent was flawed? What to do', 'nWxNqDWJ6kI' => 'Exploitation: when someone takes advantage of your weakness', '_k6K2Cywo-M' => 'Duress: when you sign under threat', '9Qcz-1vTbIo' => 'Fraud: when someone deceives you into signing', '3BBmwHhzGTA' => 'Mistake: when does it void the contract?', 'hKhwbqATSdo' => 'Contracts that must be in writing: the arbitration agreement as an example', '3T155k8ivP0' => 'Contracting between absent parties: when and where is the contract formed?', 'F7CFK09-A70' => 'Agreed on the essentials and postponed the details: is there a contract?', 'tNsMw_JKo70' => 'Silence: is it acceptance in law?', 'AWiyvakBLe0' => 'Offer and acceptance: when is the contract formed?'];
+    static $map = ['D5liUzPfhFU' => 'The Sacks in the Sohag Nile', 'Z9qUG3PWKns' => 'The Sacks in the Sohag Nile', 'lLpWGBGQeAQ' => 'A Girl in the Mall: The Only Witness', 'skVlwd_jCfo' => 'A Girl in the Mall: The Only Witness', 'AJJdqcu07cU' => 'A Fire in an Old House in Sohag and a Charred Body', 'SMJ-ode5tto' => 'Nermin: The Sheikha Whose Husband Disappeared', 'JBmG9QxZzVM' => 'A Journalist Who Left and Never Came Back', 'txe2Og7momU' => 'A Journalist Who Left and Never Came Back', 'AJi-9OLo5Ug' => 'The Arts Student and the Night That Changed Everything', 'XU58BZ9Hijs' => 'The Arts Student and the Night That Changed Everything', 'xb7xJa_hRM0' => 'Hoda: Twenty-Five Days with the Body', 'umGYPJDQEDY' => 'Three Children in the Hospital and a Mother Who Is Not Falling Apart', '-qPYy6k-E0w' => 'Three Children in the Hospital and a Mother Who Is Not Falling Apart', 'jHtelDan-DE' => 'Ezbet Osman: The Boy Who Went Missing for a Week', 'FvqVdgrVJJY' => 'Ezbet Osman: The Boy Who Went Missing for a Week', 'lHkaIHh7198' => 'Void versus voidable', 'ocQsBwCcGIo' => 'Doubt favours the debtor, and contracts of adhesion', 'soRQMv0g5fk' => 'A void contract can be converted', 'wXqksB8kIZ0' => 'Money, and subject matter contrary to public order', 'wzCyOPzhpVs' => 'Nullity: who can invoke it, and when?', 'y7j9BEcReHE' => 'The void contract: what happens?', 'DwWt3AbHzik' => 'The contract and third parties: undertaking for another and stipulation for a third party', 'Fdm4LA4I-YY' => 'Who is bound by the contract? General and particular successors', 'GhxQK6_DyDA' => 'After annulment: what is returned?', 'IiyZcU6wl8Q' => 'Rescission for non-performance: first, the formal notice', 'Nlv_FFLVT6A' => 'The automatic rescission clause and the effects of rescission', '1LnOlkJuD00' => 'Clear or ambiguous wording? Interpretation', '14JjTfRBUZY' => 'The contract is the law of the parties, and good faith', '4hYuN_gjUcY' => 'Voidable: who holds the right, ratification and the time limit', '78M7NdgtUSk' => 'The impossible, and the subject matter must be specified', 'naySe-mS8rI' => 'The Court Ruled: three rulings on annulling arbitration awards, two rejected and one accepted', 'YvJembokZuk' => 'Dealt with someone of limited legal capacity? What happens', 'cOVKRJJAJKk' => 'Interdiction: the insane, the mentally impaired, the spendthrift and the heedless', 'I5p6g-kKcxU' => 'The minor with discernment: from age seven to twenty-one', 'zsPzzs-NIBg' => 'The child without discernment', 'Z3rVppK1JR4' => 'Full legal capacity', '_8STQbwAwnY' => 'Found out your consent was flawed? What to do', 'nWxNqDWJ6kI' => 'Exploitation: when someone takes advantage of your weakness', '_k6K2Cywo-M' => 'Duress: when you sign under threat', '9Qcz-1vTbIo' => 'Fraud: when someone deceives you into signing', '3BBmwHhzGTA' => 'Mistake: when does it void the contract?', 'hKhwbqATSdo' => 'Contracts that must be in writing: the arbitration agreement as an example', '3T155k8ivP0' => 'Contracting between absent parties: when and where is the contract formed?', 'F7CFK09-A70' => 'Agreed on the essentials and postponed the details: is there a contract?', 'tNsMw_JKo70' => 'Silence: is it acceptance in law?', 'AWiyvakBLe0' => 'Offer and acceptance: when is the contract formed?', 'XNTQdqCs904' => 'Hoda: Twenty-Five Days with the Body', 'VYubSf61WlM' => 'El-Zawya El-Hamra: A Leg in the Canal', 'nDTjTBzwd2Q' => 'El-Zawya El-Hamra: A Leg in the Canal'];
     return abz_video_en() ? ($map[$video['id'] ?? ''] ?? (string) $video['title']) : (string) $video['title'];
 }
 
@@ -115,6 +123,8 @@ function abz_video_series_meta(): array
     return [
         'labour'  => abz_video_en() ? ['eyebrow' => 'Series', 'label' => 'Labour law'] : ['eyebrow' => 'سلسلة', 'label' => 'قانون العمل'],
         'hokamt'  => abz_video_en() ? ['eyebrow' => 'Series', 'label' => 'Hokmat El Mahkama ("The Court Ruled"): long videos on court cases'] : ['eyebrow' => 'سلسلة', 'label' => 'حكمت المحكمة'],
+        'civil'   => abz_video_en() ? ['eyebrow' => 'Series', 'label' => 'Civil Code: the law of contracts'] : ['eyebrow' => 'سلسلة', 'label' => 'القانون المدني: أحكام العقد'],
+        'cases'   => abz_video_en() ? ['eyebrow' => 'Series', 'label' => 'Crime stories'] : ['eyebrow' => 'سلسلة', 'label' => 'حكايات جنائية'],
         'general' => abz_video_en() ? ['eyebrow' => '', 'label' => 'More videos'] : ['eyebrow' => '', 'label' => 'مختارات أخرى'],
     ];
 }

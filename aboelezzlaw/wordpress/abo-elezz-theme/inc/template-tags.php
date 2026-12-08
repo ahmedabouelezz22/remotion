@@ -105,10 +105,19 @@ function abz_page_hero(string $eyebrow, string $title, string $lead = '', array 
         <div class="abz-grid absolute inset-0"></div>
       </div>
       <div class="mx-auto w-full max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
-        <?php if ($crumbs) : ?>
-          <nav aria-label="<?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Breadcrumb' : 'مسار التصفّح'; ?>" class="mb-5 text-sm text-navy-100">
-            <a class="hover:text-gold-300" href="<?php echo esc_url(home_url((function_exists('abz_is_english') && abz_is_english()) ? '/en/' : '/')); ?>"><?php echo (function_exists('abz_is_english') && abz_is_english()) ? 'Home' : 'الرئيسية'; ?></a>
-            <?php foreach ($crumbs as [$label, $href]) : ?>
+        <?php
+$abz_cr_lang = function_exists('abz_page_lang') ? abz_page_lang() : '';
+$abz_cr_cfg  = ($abz_cr_lang !== '' && function_exists('abz_langs')) ? (abz_langs()[$abz_cr_lang] ?? []) : [];
+$abz_cr_en   = function_exists('abz_is_english') && abz_is_english();
+$abz_cr_home = $abz_cr_cfg['home'] ?? ($abz_cr_en ? 'Home' : 'الرئيسية');
+$abz_cr_aria = $abz_cr_cfg['crumb'] ?? ($abz_cr_en ? 'Breadcrumb' : 'مسار التصفّح');
+$abz_cr_href = $abz_cr_lang !== '' ? home_url('/' . $abz_cr_lang . '/') : home_url($abz_cr_en ? '/en/' : '/');
+$abz_cr_list = array_values(array_filter($crumbs, function ($abz_c) use ($abz_cr_home) { return !(empty($abz_c[1]) && trim((string) $abz_c[0]) === $abz_cr_home); }));
+?>
+<?php if ($abz_cr_list) : ?>
+          <nav aria-label="<?php echo esc_attr($abz_cr_aria); ?>" class="mb-5 text-sm text-navy-100">
+            <a class="hover:text-gold-300" href="<?php echo esc_url($abz_cr_href); ?>"><?php echo esc_html($abz_cr_home); ?></a>
+<?php foreach ($abz_cr_list as [$label, $href]) : ?>
               <span class="mx-1.5 opacity-60">/</span>
               <?php if ($href) : ?><a class="hover:text-gold-300" href="<?php echo esc_url($href); ?>"><?php echo esc_html($label); ?></a><?php else : ?><span aria-current="page"><?php echo esc_html($label); ?></span><?php endif; ?>
             <?php endforeach; ?>
@@ -203,18 +212,27 @@ function abz_account_url(string $type = ''): string
 function abz_langs(): array
 {
     return [
-        'fr' => ['root' => 1421, 'html' => 'fr'],
+        'fr' => ['root' => 1421, 'html' => 'fr', 'home' => 'Accueil', 'crumb' => 'Fil d’Ariane'],
         'zh' => ['root' => 1406, 'html' => 'zh-CN'],
     ];
 }
 /** Language code of the current page ('' = Arabic or English site). */
 function abz_page_lang(): string
 {
-    if (!is_page()) { return ''; }
-    $abz_pid = get_queried_object_id();
-    if (!$abz_pid) { return ''; }
-    foreach (abz_langs() as $abz_code => $abz_cfg) {
-        if ($abz_pid === $abz_cfg['root'] || in_array($abz_cfg['root'], get_post_ancestors($abz_pid), true)) { return $abz_code; }
+    if (is_page()) {
+        $abz_pid = get_queried_object_id();
+        if ($abz_pid) {
+            foreach (abz_langs() as $abz_code => $abz_cfg) {
+                if ($abz_pid === $abz_cfg['root'] || in_array($abz_cfg['root'], get_post_ancestors($abz_pid), true)) { return $abz_code; }
+            }
+        }
+    }
+    // abz_lang_by_path: also cover URLs under a language prefix that are not pages (404, search, archives)
+    $abz_path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    if ($abz_path !== '') {
+        foreach (abz_langs() as $abz_code => $abz_cfg) {
+            if (preg_match('#^/' . preg_quote($abz_code, '#') . '(/|$)#', $abz_path)) { return $abz_code; }
+        }
     }
     return '';
 }
@@ -225,9 +243,12 @@ function abz_is_french(): bool
 
 function abz_is_english(): bool
 {
+    $abz_en_p = trim((string) parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH), '/');
+    if ($abz_en_p === 'en' || strpos($abz_en_p, 'en/') === 0) { return true; } // abz_en_path
     if (is_single() && has_category('english')) { return true; } // abz_en_post
     if (abz_page_lang() !== '') { return true; }
     if (is_page(['en'])) { return true; }
+    if (is_singular(['product','post']) && function_exists('abz_foreign_lang_of') && abz_foreign_lang_of(get_queried_object_id())) { return true; }
     $abz_id = get_queried_object_id();
     return is_page() && $abz_id && in_array(1339, get_post_ancestors($abz_id), true);
 }
@@ -243,13 +264,17 @@ function abz_nav(): array
             ['label' => 'Services', 'href' => home_url('/fr/nos-services/')],
             ['label' => 'Adhésions', 'href' => home_url('/fr/offres-d-adhesion/')],
             ['label' => 'Contact', 'href' => home_url('/fr/nous-contacter/')],
-            ['label' => 'Savoir', 'items' => [
-                ['Vidéos (en arabe)', home_url('/videos/')],
+            ['label' => 'Ressources', 'items' => [
+                ['Vidéos', home_url('/fr/videos-de-la-chaine/')],
+                ['Articles juridiques', home_url('/fr/blog/')],
+                ['Bibliothèque juridique', home_url('/fr/bibliotheque/')],
+                ['Questions fréquentes', home_url('/fr/questions-frequentes/')],
+                ['Nos clients', home_url('/fr/nos-clients/')],
                 ['Mission et valeurs', home_url('/fr/mission-et-valeurs/')],
                 ['Rejoignez-nous', home_url('/fr/rejoignez-nous/')],
             ]],
             ['label' => 'Soutenir', 'items' => [
-                ['Toutes les façons de soutenir (page en arabe)', abz_url('support')],
+                ['Toutes les façons de soutenir', home_url('/fr/soutenir-la-plateforme/')],
                 ['InstaPay (en Égypte)', 'https://ipn.eg/S/abouelezz1/instapay/4JsRhc'],
                 ['PayPal (tous pays)', 'https://paypal.me/ahmedaboelezz'],
                 ['Patreon (mensuel)', 'https://patreon.com/AboElezzLawFirm'],

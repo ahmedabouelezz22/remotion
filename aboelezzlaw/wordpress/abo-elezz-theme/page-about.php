@@ -7,7 +7,7 @@ get_header();
 the_post();
 $about = abz_data('firm.about', []);
 $sectors = wp_count_posts('abz_sector')->publish ?? 27;
-abz_page_hero('من نحن', 'مؤسسة أبو العز للمحاماة والاستشارات القانونية', (string) ($about['lead'] ?? ''), [['عن المؤسسة', '']], 'justice');
+abz_page_hero('من نحن', 'مؤسسة أبو العز للمحاماة والاستشارات والخدمات القانونية', (string) ($about['lead'] ?? ''), [['عن المؤسسة', '']], 'justice');
 ?>
 <section class="py-14 sm:py-20">
   <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2">

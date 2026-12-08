@@ -7,8 +7,7 @@ get_header();
 the_post();
 $audiences = abz_data('memberships.audiences', []);
 $annual = (int) abz_data('memberships.annualMonthsCharged', 10);
-$icons = ['user' => 'user', 'building' => 'building', 'scale' => 'scale', 'landmark' => 'landmark', 'badge-check' => 'badge-check', 'plane' => 'plane'];
-abz_page_hero('العضويات', 'عضويات وباقات لكل نوع من العملاء', 'تبدأ بحساب بالتسجيل، ثم تتدرّج: كلما ارتفعت باقتك زادت نسبة خصمك على كل خدمات المتجر — حتى 30%. والاشتراك السنوي يُحتسب بـ' . $annual . ' أشهر بدل 12، أي شهران بلا مقابل.', [['العضويات', '']], 'team');
+$icons = ['user' => 'user', 'building' => 'building', 'scale' => 'scale', 'landmark' => 'landmark', 'badge-check' => 'badge-check', 'plane' => 'plane'];abz_page_hero('العضويات', 'عضويات وباقات لكل نوع من العملاء', 'تبدأ بحساب بالتسجيل، ثم تتدرّج: كلما ارتفعت باقتك زادت نسبة خصمك على كل خدمات المتجر — حتى 30%. والاشتراك السنوي يُحتسب بـ' . $annual . ' أشهر بدل 12، أي شهران بلا مقابل.', [['العضويات', '']], 'team');
 ?>
 <div class="sticky top-[72px] z-30 border-b border-sand-200 bg-sand-50/95 backdrop-blur">
   <nav aria-label="فئات العضوية" class="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-5 py-3 sm:px-8">
