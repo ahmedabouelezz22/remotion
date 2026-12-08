@@ -314,10 +314,49 @@ function abz_fx_filter_html(string $html, string $abz_l): string
         $html = strtr($html, $abz_tm);
     }
 
-    // 3) Social sharing locale.
+    // 3) Social sharing locale and site name.
     if ($abz_l === 'en') {
         $html = str_replace('<meta property="og:locale" content="ar_AR" />', '<meta property="og:locale" content="en_US" />', $html);
     }
+    $abz_site = ['en' => 'Abo Elezz Law Firm', 'fr' => 'Cabinet Abo Elezz', 'zh' => '阿布·埃勒兹律师事务所'][$abz_l];
+    $html = preg_replace('#<meta property="og:site_name" content="[^"]*"#', '<meta property="og:site_name" content="' . esc_attr($abz_site) . '"', $html);
+
+    // 3b) Structured data (schema.org) in the language of the page.
+    $html = preg_replace_callback('#(<script type="application/ld\+json"[^>]*>)(.*?)(</script>)#s', function ($m) use ($abz_l, $abz_site, $home, $abz_lh, $abz_s) {
+        $abz_d = json_decode($m[2], true);
+        if (!is_array($abz_d)) {
+            return $m[0];
+        }
+        $abz_tr = [
+            'مؤسسة أبو العز للمحاماة والاستشارات والخدمات القانونية' => $abz_site,
+            'منصّة قانونية دولية — فريق وخدمات في جميع أنحاء العالم' => ['en' => 'An international legal platform: a team and services worldwide', 'fr' => 'Une plateforme juridique internationale : une équipe et des services dans le monde entier', 'zh' => '国际法律平台：团队与服务遍及全球'][$abz_l],
+            'الرئيسية' => ['en' => 'Home', 'fr' => 'Accueil', 'zh' => '首页'][$abz_l],
+            'المتجر' => ['en' => 'Store', 'fr' => 'Boutique', 'zh' => '商店'][$abz_l],
+            'المدونة' => ['en' => 'Articles', 'fr' => 'Articles', 'zh' => '文章'][$abz_l],
+        ];
+        $abz_urls = [$home => $abz_lh, home_url('/store/') => $abz_lh . $abz_s['store'] . '/', home_url('/blog/') => $abz_lh . $abz_s['blog'] . '/'];
+        $abz_code = ['en' => 'en', 'fr' => 'fr', 'zh' => 'zh-CN'][$abz_l];
+        $abz_walk = function ($abz_v, $abz_k = '') use (&$abz_walk, $abz_tr, $abz_urls, $abz_code) {
+            if (is_array($abz_v)) {
+                foreach ($abz_v as $abz_kk => $abz_vv) {
+                    $abz_v[$abz_kk] = $abz_walk($abz_vv, (string) $abz_kk);
+                }
+                return $abz_v;
+            }
+            if (!is_string($abz_v)) {
+                return $abz_v;
+            }
+            if ($abz_k === 'inLanguage' && $abz_v === 'ar') {
+                return $abz_code;
+            }
+            if ($abz_k === 'item' && isset($abz_urls[$abz_v])) {
+                return $abz_urls[$abz_v];
+            }
+            return preg_match('/[\x{0600}-\x{06FF}]/u', $abz_v) ? strtr($abz_v, $abz_tr) : $abz_v;
+        };
+        $abz_j = wp_json_encode($abz_walk($abz_d), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+        return $abz_j ? $m[1] . $abz_j . $m[3] : $m[0];
+    }, $html);
 
     // 4) Logo links go to the home page of the same language.
     $html = str_replace(
@@ -671,3 +710,33 @@ add_filter('woocommerce_blocks_product_grid_is_cacheable', function ($cacheable)
     $abz_p = trim((string) parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH), '/');
     return in_array($abz_p, ['en/cart', 'fr/panier', 'zh/cart'], true) ? false : $cacheable;
 }, 20);
+
+/* Site search in the English, French and Chinese versions also finds the articles of that language. Display only. */
+add_action('pre_get_posts', function ($q) {
+    if (is_admin() || !$q->is_main_query() || !$q->is_search()) {
+        return;
+    }
+    $abz_p = trim((string) parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH), '/');
+    if (!preg_match('#^(en|fr|zh)(/|$)#', $abz_p, $abz_m)) {
+        return;
+    }
+    $abz_posts = get_posts(['post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'abz_all_langs' => true, 'meta_query' => [['key' => '_abz_lang', 'value' => $abz_m[1]]]]);
+    if (!$abz_posts) {
+        return;
+    }
+    $abz_ids = array_filter(array_map('intval', (array) $q->get('post__in')));
+    $q->set('post__in', array_values(array_unique(array_merge($abz_ids, array_map('intval', $abz_posts)))));
+    $q->set('post_type', ['page', 'post']);
+    $q->set('meta_query', []);
+}, 40);
+
+/* The four archives that now redirect (empty foreign-language archives) are left out of the sitemap. Other entries are untouched. */
+add_filter('aioseo_sitemap_terms', function ($entries) {
+    if (!is_array($entries)) {
+        return $entries;
+    }
+    return array_values(array_filter($entries, function ($abz_e) {
+        $abz_loc = (is_array($abz_e) && is_string($abz_e['loc'] ?? null)) ? $abz_e['loc'] : '';
+        return !preg_match('#/(product-category/svc-(en|fr|zh)|category/english)/?$#', $abz_loc);
+    }));
+});
