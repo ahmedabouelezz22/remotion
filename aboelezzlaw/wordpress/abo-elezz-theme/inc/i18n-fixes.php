@@ -45,6 +45,110 @@ function abz_fx_page_ok(string $abz_l, string $abz_path): bool
     return $abz_pg && $abz_pg->post_status === 'publish';
 }
 
+/** Is an Arabic page published at /<slug>/ ? */
+function abz_fx_ar_live(string $abz_slug): bool
+{
+    static $abz_c = [];
+    if (!isset($abz_c[$abz_slug])) {
+        $abz_pg = get_page_by_path($abz_slug);
+        $abz_c[$abz_slug] = $abz_pg && $abz_pg->post_status === 'publish';
+    }
+    return $abz_c[$abz_slug];
+}
+
+/**
+ * Versions of the current article or product in the four languages (slug, slug-en, slug-fr, slug-zh).
+ * Memberships and packages are left out on purpose: they are not changed here.
+ */
+function abz_fx_family(): array
+{
+    if (!did_action('wp') || !is_singular(['post', 'product'])) {
+        return [];
+    }
+    $abz_o = get_queried_object();
+    if (!$abz_o || empty($abz_o->post_name)) {
+        return [];
+    }
+    $abz_base = preg_replace('/-(en|fr|zh)$/', '', (string) $abz_o->post_name);
+    if ($abz_o->post_type === 'product' && preg_match('/^(membership|package)-/', $abz_base)) {
+        return [];
+    }
+    $abz_out = [];
+    foreach (['ar' => '', 'en' => '-en', 'fr' => '-fr', 'zh' => '-zh'] as $abz_l => $abz_suf) {
+        $abz_p = get_page_by_path($abz_base . $abz_suf, OBJECT, $abz_o->post_type);
+        if ($abz_p && $abz_p->post_status === 'publish') {
+            $abz_out[$abz_l] = get_permalink($abz_p);
+        }
+    }
+    return count($abz_out) > 1 ? $abz_out : [];
+}
+
+/** hreflang links for a set of language versions. */
+function abz_fx_hreflang_block(array $abz_f): string
+{
+    $abz_codes = ['ar' => 'ar', 'en' => 'en', 'fr' => 'fr', 'zh' => 'zh-CN'];
+    $abz_s = '';
+    foreach ($abz_f as $abz_l => $abz_u) {
+        $abz_s .= '<link rel="alternate" hreflang="' . $abz_codes[$abz_l] . '" href="' . esc_url($abz_u) . '">' . "\n";
+    }
+    $abz_s .= '<link rel="alternate" hreflang="x-default" href="' . esc_url($abz_f['ar'] ?? reset($abz_f)) . '">' . "\n";
+    return $abz_s;
+}
+
+/* Articles and products: link the language versions of the same item. */
+add_action('wp_head', function () {
+    $abz_f = abz_fx_family();
+    if ($abz_f) {
+        echo abz_fx_hreflang_block($abz_f); // phpcs:ignore -- escaped in abz_fx_hreflang_block
+    }
+}, 1);
+
+/** Messages shown after sending a form or subscribing, for the English, French and Chinese pages. */
+function abz_fx_msg_map(string $abz_l): array
+{
+    $abz_i = ['en' => 0, 'fr' => 1, 'zh' => 2][$abz_l] ?? null;
+    if ($abz_i === null) {
+        return [];
+    }
+    $abz_nl = [
+        'أرسلنا إليك رابط تأكيد. افتح بريدك واضغط الرابط لإتمام الاشتراك.' => ['We have sent you a confirmation link. Open your email and click the link to complete your subscription.', 'Nous vous avons envoyé un lien de confirmation. Ouvrez votre messagerie et cliquez sur le lien pour finaliser votre abonnement.', '我们已向您发送确认链接。请打开邮箱并点击该链接完成订阅。'],
+        'تمّ تأكيد اشتراكك في النشرة. شكراً لك.' => ['Your newsletter subscription is confirmed. Thank you.', 'Votre abonnement à la lettre d’information est confirmé. Merci.', '您的简报订阅已确认，谢谢。'],
+        'ألغينا اشتراكك ولن تصلك النشرة بعد الآن.' => ['You have been unsubscribed and will no longer receive the newsletter.', 'Votre abonnement a été annulé ; vous ne recevrez plus la lettre d’information.', '您已退订，今后将不再收到简报。'],
+        'البريد غير صحيح، أو أن الرابط منتهي الصلاحية.' => ['The email address is not valid, or the link has expired.', 'L’adresse e-mail n’est pas valide, ou le lien a expiré.', '电子邮箱地址无效，或链接已过期。'],
+        'محاولات كثيرة. حاول لاحقاً.' => ['Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.', '尝试次数过多，请稍后再试。'],
+    ];
+    $abz_out = [];
+    foreach ($abz_nl as $abz_ar => $abz_tr) {
+        $abz_out[$abz_ar] = $abz_tr[$abz_i];
+    }
+    // The form template writes these in English on the English, French and Chinese pages.
+    $abz_form = [
+        'Your request has arrived, thank you.' => ['Votre demande nous est bien parvenue, merci.', '您的申请已收到，谢谢。'],
+        'We will review it and reply within one working day by email or phone. Sending a request does not mean the service has started or that we have accepted the engagement before the scope and fees are agreed in writing.' => ['Nous l’examinons et vous répondons sous un jour ouvrable, par e-mail ou par téléphone. L’envoi d’une demande ne signifie pas que la prestation a commencé ni que nous avons accepté la mission avant que l’étendue et les honoraires soient convenus par écrit.', '我们会审阅您的申请，并在一个工作日内通过电子邮件或电话回复。提交申请并不意味着服务已经开始，也不意味着在书面约定范围和费用之前我们已接受委托。'],
+        'Follow up with us on WhatsApp' => ['Suivre votre demande sur WhatsApp', '通过 WhatsApp 跟进'],
+        'Please check the fields marked below and send again.' => ['Vérifiez les champs signalés ci-dessous, puis renvoyez le formulaire.', '请检查下方标出的字段后重新提交。'],
+        'You have sent many requests in a short time. Try again in an hour, or message us directly on WhatsApp.' => ['Vous avez envoyé de nombreuses demandes en peu de temps. Réessayez dans une heure, ou écrivez-nous directement sur WhatsApp.', '您在短时间内提交了多次申请。请一小时后再试，或直接通过 WhatsApp 联系我们。'],
+        'The form has expired. Refresh the page and submit again.' => ['Le formulaire a expiré. Actualisez la page et renvoyez-le.', '表单已过期。请刷新页面后重新提交。'],
+        'Enter your full name.' => ['Indiquez votre nom complet.', '请填写您的全名。'],
+        'The email address is not valid.' => ['L’adresse e-mail n’est pas valide.', '电子邮箱地址无效。'],
+        'The phone number is not valid. Enter digits with the country code if you are outside Egypt.' => ['Le numéro de téléphone n’est pas valide. Saisissez des chiffres, avec l’indicatif du pays si vous êtes hors d’Égypte.', '电话号码无效。请输入数字；如您在埃及境外，请加上国家区号。'],
+        'Enter the subject of your message.' => ['Indiquez l’objet de votre message.', '请填写留言主题。'],
+        'Describe your request in at least 20 characters so we can help you.' => ['Décrivez votre demande en 20 caractères au moins pour que nous puissions vous aider.', '请用至少 20 个字符描述您的需求，以便我们为您提供帮助。'],
+        'Choose the consultation type.' => ['Choisissez le type de consultation.', '请选择咨询类型。'],
+        'Choose a contact method.' => ['Choisissez un moyen de contact.', '请选择联系方式。'],
+        'Choose an upcoming date.' => ['Choisissez une date à venir.', '请选择今后的日期。'],
+        'Write a summary of the matter in at least 20 characters.' => ['Rédigez un résumé de la question en 20 caractères au moins.', '请用至少 20 个字符写下事项摘要。'],
+        'The message is too long. Send a summary and we will get in touch.' => ['Le message est trop long. Envoyez un résumé et nous vous contacterons.', '留言过长。请发送摘要，我们会与您联系。'],
+        'Agreeing to the privacy policy is required to process your request.' => ['L’acceptation de la politique de confidentialité est nécessaire pour traiter votre demande.', '处理您的申请需要您同意隐私政策。'],
+    ];
+    if ($abz_l !== 'en') {
+        foreach ($abz_form as $abz_en => $abz_tr) {
+            $abz_out[$abz_en] = $abz_tr[$abz_l === 'fr' ? 0 : 1];
+        }
+    }
+    return $abz_out;
+}
+
 /** Arabic labels used in attributes (aria-label, title, alt, placeholder) of the shared header, footer and WooCommerce. */
 function abz_fx_attr_map(string $abz_l): array
 {
@@ -205,6 +309,7 @@ function abz_fx_filter_html(string $html, string $abz_l): string
     if ($abz_l === 'zh' && abz_fx_page_ok('zh', 'our-team')) {
         $abz_tm['我们的团队（阿拉伯语）'] = '我们的团队';
     }
+    $abz_tm = array_merge(abz_fx_msg_map($abz_l), $abz_tm);
     if ($abz_tm) {
         $html = strtr($html, $abz_tm);
     }
@@ -235,6 +340,8 @@ function abz_fx_filter_html(string $html, string $abz_l): string
                 $abz_new = abz_fx_wa_text($abz_l, 'general');
             } elseif (preg_match('/^Hello, I read your article "(.+)" and would like advice on my matter\.$/u', $abz_txt, $abz_mm)) {
                 $abz_new = abz_fx_wa_text($abz_l, 'titled', $abz_mm[1]);
+            } elseif ($abz_txt === 'Hello, I sent a request through the website and would like to follow up.') {
+                $abz_new = $abz_l === 'fr' ? 'Bonjour, j’ai envoyé une demande via le site et je souhaite en assurer le suivi.' : '您好，我已通过网站提交了申请，想跟进处理进度。';
             }
         }
         return $abz_new !== '' ? $m[1] . rawurlencode($abz_new) : $m[0];
@@ -301,6 +408,10 @@ function abz_fx_filter_html(string $html, string $abz_l): string
             break;
         }
     }
+    $abz_ff = abz_fx_family();
+    if ($abz_ff) {
+        $html = preg_replace('#(?:<link rel="alternate" hreflang="[^"]+" href="[^"]*">\s*)+#', str_replace(['\\', '$'], ['\\\\', '\\$'], abz_fx_hreflang_block($abz_ff)), $html, 1);
+    }
 
     // 8) Dates on search results in the language of the page.
     if (function_exists('is_search') && (is_search() || is_404())) {
@@ -321,8 +432,17 @@ function abz_fx_filter_html(string $html, string $abz_l): string
         }
     }
 
-    return preg_replace_callback('#<!--ABZFX(\d+)-->#', function ($m) use ($abz_keep) {
-        return $abz_keep[(int) $m[1]];
+    // 9) Language switcher: addresses recomputed, because the translation maps of other filters can rewrite them.
+    $abz_fu = function_exists('abz_flag_urls') ? abz_flag_urls() : [];
+    return preg_replace_callback('#<!--ABZFX(\d+)-->#', function ($m) use ($abz_keep, $abz_fu) {
+        $abz_n = $abz_keep[(int) $m[1]];
+        if ($abz_fu) {
+            $abz_n = preg_replace_callback('#<a href="[^"]*" hreflang="(en-GB|zh-CN|ar|fr)"#', function ($mm) use ($abz_fu) {
+                $abz_k = ['en-GB' => 'en', 'zh-CN' => 'zh', 'ar' => 'ar', 'fr' => 'fr'][$mm[1]];
+                return isset($abz_fu[$abz_k]) ? '<a href="' . esc_url($abz_fu[$abz_k]) . '" hreflang="' . $mm[1] . '"' : $mm[0];
+            }, $abz_n);
+        }
+        return $abz_n;
     }, $html);
 }
 

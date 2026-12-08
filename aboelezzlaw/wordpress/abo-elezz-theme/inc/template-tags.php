@@ -345,13 +345,13 @@ function abz_nav(): array
         ]],
         ['label' => 'القطاعات', 'wide' => true, 'groups' => abz_sector_groups()],
         ['label' => 'المتجر', 'items' => $store],
-        ['label' => 'المعرفة', 'items' => [
+        ['label' => 'المعرفة', 'items' => array_merge([
             ['المدونة', abz_url('blog')],
             ['فيديوهات القناة', abz_url('videos')],
             ['المكتبة القانونية', abz_url('library')],
             ['قاعدة الأحكام القضائية', abz_url('judgments')],
             ['قاعدة التشريعات', abz_url('legislation')],
-        ]],
+        ], (function_exists('abz_fx_ar_live') && abz_fx_ar_live('faqs')) ? [['الأسئلة الشائعة', abz_url('faqs')]] : [])],
         ['label' => 'العضويات', 'href' => abz_url('memberships')],
         ['label' => 'ركن الترفيه', 'items' => [
             ['كل الألعاب', abz_url('games')],

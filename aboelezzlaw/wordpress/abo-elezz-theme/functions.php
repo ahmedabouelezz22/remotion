@@ -689,6 +689,7 @@ function abz_lang_link_table() {
         'sectors' => ['en' => 'sectors', 'fr' => 'secteurs', 'zh' => 'sectors'],
         'team' => ['en' => 'our-team', 'fr' => 'notre-equipe', 'zh' => 'our-team'],
         'delete-account' => ['en' => 'delete-account', 'fr' => 'supprimer-le-compte', 'zh' => 'delete-account'],
+        'faqs' => ['en' => 'frequently-asked-questions', 'fr' => 'questions-frequentes', 'zh' => 'faq'],
     ];
 }
 function abz_lang_service_table() {
@@ -742,6 +743,7 @@ add_action('template_redirect', function () {
 
 /* abz_flag_urls1: روابط الأعلام الأربعة تذهب للصفحة المقابلة بكل لغة إن وُجدت. عرض فقط. */
 function abz_flag_urls() {
+    if (function_exists('abz_fx_family') && did_action('wp')) { $abz_ff = abz_fx_family(); if ($abz_ff) { $abz_fc = function_exists('abz_foreign_lang_of') ? abz_foreign_lang_of(get_queried_object_id()) : ''; return ['cur' => in_array($abz_fc, ['en', 'fr', 'zh'], true) ? $abz_fc : 'ar', 'en' => $abz_ff['en'] ?? home_url('/en/'), 'fr' => $abz_ff['fr'] ?? home_url('/fr/'), 'zh' => $abz_ff['zh'] ?? home_url('/zh/'), 'ar' => $abz_ff['ar'] ?? home_url('/')]; } } // abz_fx_flags: an article or product links to the same item in each language
     $t = abz_lang_link_table(); $sv = abz_lang_service_table();
     $path = (string) wp_parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
     $home = home_url('/'); $cur = 'ar'; $seg = ''; $sub = ''; $prod = ''; $arSlug = ''; $arSub = '';
@@ -755,6 +757,7 @@ function abz_flag_urls() {
             if ($seg === 'sectors' && $sub !== '' && preg_match('#^[a-z0-9\-]+$#', $sub)) { $arSlug = 'sectors'; $arSub = $sub; }
         } else {
             foreach ($t as $k => $v) { if (isset($v[$cur]) && $v[$cur] === $seg) { $arSlug = $k; break; } }
+            if ($arSlug === 'practice-areas' && $cur !== 'zh') { $arSlug = 'services'; } // the English and French service pages match /services/
             if ($arSlug === 'services' && $sub !== '') { foreach ($sv as $k => $v) { if (isset($v[$cur]) && $v[$cur] === $sub) { $arSub = $k; } } }
             if ($arSlug === 'sectors' && $sub !== '' && preg_match('#^[a-z0-9\-]+$#', $sub)) { $arSub = $sub; }
         }
@@ -774,7 +777,7 @@ function abz_flag_urls() {
     }
     $out['ar'] = $home;
     if ($prod !== '') { $pa = get_page_by_path($prod, OBJECT, 'product'); if ($pa && $pa->post_status === 'publish') { $out['ar'] = home_url('/product/' . $prod . '/'); } }
-    elseif ($arSlug !== '') { $out['ar'] = $home . $arSlug . '/' . ($arSub !== '' ? $arSub . '/' : ''); }
+    elseif ($arSlug !== '' && ($arSlug !== 'faqs' || (function_exists('abz_fx_ar_live') && abz_fx_ar_live('faqs')))) { $out['ar'] = $home . $arSlug . '/' . ($arSub !== '' ? $arSub . '/' : ''); }
     elseif ($cur === 'ar') { $out['ar'] = $home . ltrim($path, '/'); }
     return $out;
 }
@@ -827,7 +830,8 @@ function abz_hreflang_paths(): array
         ['/contact/', '/en/get-in-touch/', '/fr/nous-contacter/', '/zh/get-in-touch/'],
         ['/booking/', '/en/book-a-consultation/', '/fr/reserver-une-consultation/', '/zh/book-a-consultation/'],
         ['/memberships/', '/en/membership-plans/', '/fr/offres-d-adhesion/', '/zh/membership-plans/'],
-        ['/practice-areas/', '/en/our-services/', '/fr/nos-services/', '/zh/our-services/'],
+        ['/services/', '/en/our-services/', '/fr/nos-services/', '/zh/our-services/'],
+        ['/practice-areas/', '', '', '/zh/our-practice-areas/'],
         ['/marketplace/', '/en/lawyers-supplies/', '/fr/fournitures-pour-avocats/', '/zh/lawyers-supplies/'],
         ['/library/', '/en/legal-library/', '/fr/bibliotheque/', '/zh/legal-library/'],
         ['/privacy/', '/en/privacy-policy/', '/fr/politique-de-confidentialite/', '/zh/privacy-policy/'],
@@ -843,14 +847,14 @@ function abz_hreflang_paths(): array
         ['/store/', '/en/legal-store/', '/fr/boutique/', '/zh/legal-store/'],
         ['/videos/', '/en/videos/', '/fr/videos-de-la-chaine/', '/zh/channel-videos/'],
         ['/legal-academy/', '/en/legal-academy/', '/fr/academie/', '/zh/legal-academy/'],
-        ['', '/en/frequently-asked-questions/', '/fr/questions-frequentes/', '/zh/faq/'],
-        ['', '/en/sectors/', '/fr/secteurs/', '/zh/sectors/'],
-        ['', '/en/our-services/disputes-arbitration/', '/fr/nos-services/litiges-et-arbitrage/', '/zh/our-services/disputes-arbitration/'],
-        ['', '/en/our-services/labour-law/', '/fr/nos-services/droit-du-travail/', '/zh/our-services/labour-law/'],
-        ['', '/en/our-services/regulatory-compliance/', '/fr/nos-services/conformite-reglementaire/', '/zh/our-services/regulatory-compliance/'],
-        ['', '/en/our-services/zakat-tax/', '/fr/nos-services/zakat-et-fiscalite/', '/zh/our-services/zakat-tax/'],
-        ['', '/en/our-services/corporate-advisory/', '/fr/nos-services/conseil-aux-entreprises/', '/zh/our-services/corporate-advisory/'],
-        ['', '/en/our-services/contract-review/', '/fr/nos-services/revision-redaction-contrats/', '/zh/our-services/contract-review/'],
+        [(function_exists('abz_fx_ar_live') && abz_fx_ar_live('faqs')) ? '/faqs/' : '', '/en/frequently-asked-questions/', '/fr/questions-frequentes/', '/zh/faq/'],
+        ['/sectors/', '/en/sectors/', '/fr/secteurs/', '/zh/sectors/'],
+        ['/services/disputes-arbitration/', '/en/our-services/disputes-arbitration/', '/fr/nos-services/litiges-et-arbitrage/', '/zh/our-services/disputes-arbitration/'],
+        ['/services/labour-law/', '/en/our-services/labour-law/', '/fr/nos-services/droit-du-travail/', '/zh/our-services/labour-law/'],
+        ['/services/regulatory-compliance/', '/en/our-services/regulatory-compliance/', '/fr/nos-services/conformite-reglementaire/', '/zh/our-services/regulatory-compliance/'],
+        ['/services/zakat-tax/', '/en/our-services/zakat-tax/', '/fr/nos-services/zakat-et-fiscalite/', '/zh/our-services/zakat-tax/'],
+        ['/services/corporate-advisory/', '/en/our-services/corporate-advisory/', '/fr/nos-services/conseil-aux-entreprises/', '/zh/our-services/corporate-advisory/'],
+        ['/services/contract-review/', '/en/our-services/contract-review/', '/fr/nos-services/revision-redaction-contrats/', '/zh/our-services/contract-review/'],
     ];
     $abz_svc = [
         ['disputes-arbitration', 'litiges-et-arbitrage', 'disputes-arbitration'],
@@ -860,11 +864,11 @@ function abz_hreflang_paths(): array
         ['corporate-advisory', 'conseil-aux-entreprises', 'corporate-advisory'],
         ['contract-review', 'revision-redaction-contrats', 'contract-review'],
     ];
-    foreach ($abz_svc as $abz_s) { $abz_g[] = ['', '/en/our-services/' . $abz_s[0] . '/', '/fr/nos-services/' . $abz_s[1] . '/', '/zh/our-services/' . $abz_s[2] . '/']; }
+    foreach ($abz_svc as $abz_s) { $abz_g[] = ['/services/' . $abz_s[0] . '/', '/en/our-services/' . $abz_s[0] . '/', '/fr/nos-services/' . $abz_s[1] . '/', '/zh/our-services/' . $abz_s[2] . '/']; }
     $abz_sec = [
         'agriculture-food', 'art-luxury', 'automotive', 'aviation', 'banking-finance', 'construction', 'defense-security', 'education', 'energy', 'environment', 'fashion-beauty', 'healthcare', 'hospitality', 'insurance', 'logistics', 'manufacturing', 'maritime', 'marketing-creators', 'nonprofit', 'professional-services', 'public-sector', 'real-estate', 'retail', 'sports-entertainment', 'startups', 'technology', 'water-utilities'
     ];
-    foreach ($abz_sec as $abz_s) { $abz_g[] = ['', '/en/sectors/' . $abz_s . '/', '/fr/secteurs/' . $abz_s . '/', '/zh/sectors/' . $abz_s . '/']; }
+    foreach ($abz_sec as $abz_s) { $abz_g[] = ['/sectors/' . $abz_s . '/', '/en/sectors/' . $abz_s . '/', '/fr/secteurs/' . $abz_s . '/', '/zh/sectors/' . $abz_s . '/']; }
     return $abz_g;
 }
 add_action('wp_head', function () {
